@@ -11,7 +11,7 @@ The PDF is the original. If it disagrees with this file, the PDF wins: fix this 
 ## A1. What we build, deliverables (PDF sections 1 and 2)
 
 - A **web application** that connects to the Milestone 2 database and performs the project's functionality through web pages. The database is given. Our work is the front end and its connection to the database.
-- CMS gives the full Milestone 2 implementation: the database script (our copy: `MS3_Database_Solution.sql`, which creates `LocalDeliveryMarketplace_Team_00`) and `seed_data.sql`. Run the script, then the seed, then connect the website. The seed has a Super Admin: `mona.hassan` / `Pass@001`.
+- CMS gives the full Milestone 2 implementation: the database script (our copy: `MS3_Database_Solution.sql`; CMS names the database `LocalDeliveryMarketplace_Team_00`, ours is renamed `LocalDeliveryMarketplace_Team_28`) and `seed_data.sql`. Run the script, then the seed, then connect the website. The seed has a Super Admin: `mona.hassan` / `Pass@001`.
 - Any web technology is allowed. The database stays on SQL Server.
 - **Every action on the website calls the matching Milestone 2 procedure, function or view** (named under **Uses** in each requirement). **Do not rewrite the business logic of Milestone 2 in the website code.**
 - The script also has helper views and functions for the pages (Table 3.2, section A3). If a page needs something more, add our own helper.

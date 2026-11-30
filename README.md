@@ -5,7 +5,7 @@ Milestone 3 of the GUC Databases I project (Winter 2026): a web application for 
 | Path | What it is |
 |---|---|
 | `team28-web/` | The website (FastAPI). |
-| `MS3_Database_Solution.sql` | The course's Milestone 2 database, given for Milestone 3. Creates `LocalDeliveryMarketplace_Team_00`. |
+| `MS3_Database_Solution.sql` | The course's Milestone 2 database, given for Milestone 3. Creates `LocalDeliveryMarketplace_Team_28`. |
 | `tests/seed_data.sql` | Seed data to load after the database script. |
 | `Team_28.sql` | Our own helper views and functions for the pages. Run it after the seed. |
 | `docs/milestone3-spec.md` | Every Milestone 3 requirement with build notes, plus the database contract (signatures, return codes, columns). |
@@ -14,14 +14,14 @@ Milestone 3 of the GUC Databases I project (Winter 2026): a web application for 
 ## 1. Setup to run it locally
 
 - Pull the latest changes and open the `team28-web/` folder.
-- Make sure you already ran `MS3_Database_Solution.sql`, then `tests/seed_data.sql`, then `Team_28.sql` on `LocalDeliveryMarketplace_Team_00`. Double-check the `USE` line at the top of `seed_data.sql`: our copy says `USE LocalDeliveryMarketplace_Team_XX;`, so replace `XX` with `00`, or select the database in SSMS and delete that line. With `sqlcmd` (Git Bash, repo root), all three steps look like this:
+- Make sure you already ran `MS3_Database_Solution.sql`, then `tests/seed_data.sql`, then `Team_28.sql` on `LocalDeliveryMarketplace_Team_28`. Double-check the `USE` line at the top of `seed_data.sql`: it must say `USE LocalDeliveryMarketplace_Team_28;` (our copy already does; a fresh download from CMS says `Team_XX`). With `sqlcmd` (Git Bash, repo root), all three steps look like this:
   ```bash
   SERVER='(localdb)\MSSQLLocalDB'    # or '(localdb)\ProjectModels', 'localhost\SQLEXPRESS'
   sqlcmd -S "$SERVER" -b -i MS3_Database_Solution.sql
-  sed 's/LocalDeliveryMarketplace_Team_XX/LocalDeliveryMarketplace_Team_00/' tests/seed_data.sql > seed_00.sql && sqlcmd -S "$SERVER" -b -i seed_00.sql; rm -f seed_00.sql
+  sqlcmd -S "$SERVER" -b -i tests/seed_data.sql
   sqlcmd -S "$SERVER" -b -i Team_28.sql
   ```
-  To start over, drop `LocalDeliveryMarketplace_Team_00` and run the three steps again. The database script fails if the database already exists.
+  To start over, drop `LocalDeliveryMarketplace_Team_28` and run the three steps again. The database script fails if the database already exists.
 - Copy `.env.example` into a new file named `.env` (it's gitignored, so nobody overwrites each other's settings) and put your own SQL Server name in `DB_SERVER` (e.g. `(localdb)\ProjectModels` or `localhost\SQLEXPRESS`).
 - Run these inside `team28-web/`:
   1. `py -m venv .venv` (or `python -m venv .venv`)

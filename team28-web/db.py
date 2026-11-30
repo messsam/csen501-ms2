@@ -8,7 +8,7 @@ load_dotenv()
 def get_connection():
     driver = os.getenv("DB_DRIVER", "ODBC Driver 17 for SQL Server")
     server = os.getenv("DB_SERVER", r"(localdb)\ProjectModels")
-    database = os.getenv("DB_NAME", "LocalDeliveryMarketplace_Team_00")
+    database = os.getenv("DB_NAME", "LocalDeliveryMarketplace_Team_28")
     user = os.getenv("DB_USER", "").strip()
     password = os.getenv("DB_PASSWORD", "").strip()
 
@@ -69,4 +69,4 @@ def call_proc(proc_name: str, params: tuple = ()) -> int:
         cursor.execute(sql, params)
         row = cursor.fetchone()
         conn.commit()
-        return int(row[0]) if row and row[0] is not None else -1
+        return int(row[0]) if row and row[0] is not None else -1

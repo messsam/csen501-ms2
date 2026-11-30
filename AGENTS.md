@@ -8,7 +8,7 @@ Stack (decided 2026-11-30): **FastAPI** with server-rendered **Jinja2** pages, *
 ## Sources of truth
 
 - [docs/milestone3-spec.md](docs/milestone3-spec.md) has every MS3 requirement with build notes (Part A), plus the contract of the given database (Part B): signatures, parameter order, return codes in the order they're checked, side effects and result columns. **Read the section for the page you're building before writing it.** Don't guess names, parameter order or codes.
-- [MS3_Database_Solution.sql](MS3_Database_Solution.sql) is the course's MS2 solution handed out for MS3. It creates `LocalDeliveryMarketplace_Team_00`. **Don't edit it**: the graders run their own copy, so the website must work against it as given.
+- [MS3_Database_Solution.sql](MS3_Database_Solution.sql) is the course's MS2 solution handed out for MS3. It creates `LocalDeliveryMarketplace_Team_28`. The course's copy says `Team_00`; we renamed it to our team's name (2026-11-30), and that is its only change. **Don't change anything else in it**: the graders run their own copy, so the website must work against it as given. Only the database name differs, and `DB_NAME` in `.env` covers that.
 - [docs/Milestone 3, Project Description.pdf](<docs/Milestone 3, Project Description.pdf>) is the original. The markdown transcribes it in full. Open the PDF only when the markdown looks wrong, and fix the markdown if it is.
 - `docs/ms2/` and `docs/Milestone 2, Project Description.pdf` are the MS2 archive. MS3 doesn't use them.
 
@@ -82,7 +82,7 @@ Team_28.sql          our SQL helpers (repo root)
 
 ## Our SQL helpers (Team_28.sql)
 
-- **Location and order:** the repo-root `Team_28.sql` starts with `USE LocalDeliveryMarketplace_Team_00;`. It runs after the given script and seed, and must also run again without errors.
+- **Location and order:** the repo-root `Team_28.sql` starts with `USE LocalDeliveryMarketplace_Team_28;`. It runs after the given script and seed, and must also run again without errors.
 - **Shape:** `CREATE OR ALTER` views, inline table-valued functions and scalar functions only. Helpers only **read**: every write goes through a Milestone 2 procedure.
 - **Naming and comments:** names start with `h28_`, so they're distinct from the given `h_` helpers. Put a comment directly above each one naming the requirement and page that use it, e.g. `-- 3.5.e checkout: per-business subtotal and delivery fee`. Group them in blocks per section, from 3.2 to 3.6.
 - **Build on the given objects** where possible (e.g. `h28_OrderTracking` reads `h_OrderSubOrders` and `ZoneDeliveryPerformance`), so the spec's **Uses** objects stay visible.
@@ -126,7 +126,8 @@ Helpers, built and planned (each section's owner writes theirs; the design is in
 - **`h_MyActiveCart`** returns NULL when the *active* address has no Active cart, even if other addresses have one. Changing the active address switches carts.
 - **Overly broad results:** `Nearby_Businesses_By_Category` includes other zones, whose products can't be added (-5). `BusinessRatingsSummary` includes Pending and Rejected businesses.
 - **Raw errors still get through.** For now an SQL error raised inside `call_proc` or `query_*`, or a FastAPI 422 from a mistyped `Form` field, reaches the browser raw (see Open items). Validate input so the database never receives malformed values.
-- **The seed file targets the wrong database.** `tests/seed_data.sql` (the MS2 kit's copy) starts with `USE LocalDeliveryMarketplace_Team_XX;`. Run it with the name replaced (below), and don't edit the file.
+- **The seed's `USE` line.** `tests/seed_data.sql` (the MS2 kit's copy) shipped with `USE LocalDeliveryMarketplace_Team_XX;`, meant to be filled in with the team number. It now says `Team_28`, which is its only change.
+- **Name clash with MS2.** The archived MS2 script (`docs/ms2/Team_28_ms2.sql`) also creates `LocalDeliveryMarketplace_Team_28`. Don't run it on the instance the website uses: it drops that database and rebuilds it without the MS3 helpers.
 - **Resetting needs a drop first:** `MS3_Database_Solution.sql` fails if the database already exists, so drop it before re-running.
 
 ## Running locally
@@ -135,10 +136,10 @@ Database (Git Bash, repo root; checked 2026-11-30 on LocalDB). Use whichever ins
 
 ```bash
 SERVER='(localdb)\MSSQLLocalDB'    # or '(localdb)\ProjectModels', 'localhost\SQLEXPRESS'
-DB=LocalDeliveryMarketplace_Team_00
+DB=LocalDeliveryMarketplace_Team_28
 sqlcmd -S "$SERVER" -b -Q "IF DB_ID('$DB') IS NOT NULL BEGIN ALTER DATABASE $DB SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE $DB; END"
 sqlcmd -S "$SERVER" -b -i MS3_Database_Solution.sql
-sed "s/LocalDeliveryMarketplace_Team_XX/$DB/" tests/seed_data.sql > seed_00.sql && sqlcmd -S "$SERVER" -b -i seed_00.sql; rm -f seed_00.sql
+sqlcmd -S "$SERVER" -b -i tests/seed_data.sql
 sqlcmd -S "$SERVER" -b -i Team_28.sql
 ```
 
