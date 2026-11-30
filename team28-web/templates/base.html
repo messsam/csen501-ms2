@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Local Delivery Marketplace{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Shared Top Navbar -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-6">
+        <a href="/" class="text-lg font-bold tracking-tight text-indigo-600">LocalDeliver</a>
+
+        {% if user %}
+          <div class="hidden md:flex items-center gap-4 text-sm font-medium text-slate-600">
+            {% if user.role == "Admin" %}
+              <a href="/admin" class="hover:text-indigo-600">Dashboard</a>
+              <a href="/admin/insights" class="hover:text-indigo-600">Zones & Insights</a>
+            {% elif user.role == "Partner" %}
+              <a href="/partner" class="hover:text-indigo-600">My Business</a>
+            {% elif user.role == "Rider" %}
+              <a href="/rider" class="hover:text-indigo-600">Deliveries</a>
+            {% elif user.role == "Customer" %}
+              <a href="/customer" class="hover:text-indigo-600">Home & Cart</a>
+              <a href="/customer/browse" class="hover:text-indigo-600">Browse & Orders</a>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+      {% if user %}
+        <div class="flex items-center gap-4">
+          <div class="text-right text-xs sm:text-sm">
+            <div class="font-semibold text-slate-800">{{ user.name }}</div>
+            <div class="text-slate-500">
+              {{ user.admin_role if user.role == "Admin" else user.role }}
+              {% if user.zone_name %} · {{ user.zone_name }}{% endif %}
+            </div>
+          </div>
+          <form method="post" action="/logout">
+            <button type="submit" class="px-3 py-1.5 text-sm font-medium rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 transition">
+              Log out
+            </button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    {% if flash %}
+      <div class="mb-6 rounded-xl px-4 py-3 text-sm font-medium border
+        {% if flash.category == 'error' %}
+          bg-red-50 text-red-800 border-red-200
+        {% else %}
+          bg-emerald-50 text-emerald-800 border-emerald-200
+        {% endif %}">
+        {{ flash.message }}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Reusable Confirmation Modal for Irreversible Actions (3.1.f) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <h3 id="confirmTitle" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+      <p id="confirmMessage" class="mt-2 text-sm text-slate-600"></p>
+      <div class="mt-6 flex justify-end gap-3">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200">
+          Cancel
+        </button>
+        <button type="button" id="confirmProceedBtn" class="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 text-white hover:bg-red-700">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let pendingForm = null;
+    function confirmAction(event, title, message) {
+      event.preventDefault();
+      pendingForm = event.target.closest("form");
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmMessage").textContent = message;
+      document.getElementById("confirmModal").classList.remove("hidden");
+      return false;
+    }
+    function closeConfirmModal() {
+      pendingForm = null;
+      document.getElementById("confirmModal").classList.add("hidden");
+    }
+    document.getElementById("confirmProceedBtn").addEventListener("click", () => {
+      if (pendingForm) pendingForm.submit();
+    });
+  </script>
+</body>
+</html>

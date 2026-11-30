@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+  <h1 class="text-2xl font-bold text-slate-900">{{ title }}</h1>
+  <p class="mt-2 text-slate-600">Signed in as <strong>{{ user.name }}</strong> (ID #{{ user.user_id }}).</p>
+  <p class="mt-4 text-sm text-indigo-700 bg-indigo-50 inline-block px-3 py-1.5 rounded-lg">{{ section_hint }}</p>
+</div>
+{% endblock %}

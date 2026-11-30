@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Sign In or Register — LocalDeliver{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="text-center mb-8">
+    <h1 class="text-3xl font-bold text-slate-900">Local Business Delivery & Fulfillment</h1>
+    <p class="mt-2 text-slate-600">Sign in to your portal or create a new Customer, Partner, or Rider account.</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="flex flex-wrap gap-2 justify-center mb-6">
+    <button onclick="showTab('login')" id="tab-login" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white">Login</button>
+    <button onclick="showTab('customer')" id="tab-customer" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-700">Register Customer</button>
+    <button onclick="showTab('partner')" id="tab-partner" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-700">Register Partner</button>
+    <button onclick="showTab('rider')" id="tab-rider" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-700">Register Rider</button>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+    <!-- Login Form -->
+    <form id="panel-login" method="post" action="/login" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Account Type</label>
+        <select name="role" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          <option value="Customer">Customer</option>
+          <option value="Partner">Partner</option>
+          <option value="Rider">Rider</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
+        <input name="username" type="text" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+        <input name="password" type="password" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Sign In</button>
+    </form>
+
+    <!-- Customer Registration -->
+    <form id="panel-customer" method="post" action="/register/customer" class="hidden space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input name="first_name" placeholder="First Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="middle_name" placeholder="Middle Name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="last_name" placeholder="Last Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <input name="username" placeholder="Username *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="password" type="password" placeholder="Password *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input name="email" type="email" placeholder="Email *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="phone" pattern="\d{11}" title="Must be exactly 11 digits" placeholder="11-Digit Phone *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="dob" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Create Customer Account</button>
+    </form>
+
+    <!-- Partner Registration -->
+    <form id="panel-partner" method="post" action="/register/partner" class="hidden space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input name="first_name" placeholder="First Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="middle_name" placeholder="Middle Name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="last_name" placeholder="Last Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <input name="username" placeholder="Username *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="password" type="password" placeholder="Password *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input name="email" type="email" placeholder="Email *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="phone" pattern="\d{11}" title="Must be exactly 11 digits" placeholder="11-Digit Phone *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="dob" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Create Partner Account</button>
+    </form>
+
+    <!-- Rider Registration -->
+    <form id="panel-rider" method="post" action="/register/rider" class="hidden space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input name="first_name" placeholder="First Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="middle_name" placeholder="Middle Name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="last_name" placeholder="Last Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <input name="username" placeholder="Username *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="password" type="password" placeholder="Password *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input name="email" type="email" placeholder="Email *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="phone" pattern="\d{11}" title="Must be exactly 11 digits" placeholder="11-Digit Phone *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="dob" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <input name="vehicle_type" placeholder="Vehicle Type (e.g. Motorcycle) *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <select name="zone_id" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          <option value="">Select Zone *</option>
+          {% for z in zones %}
+            <option value="{{ z.zone_id }}">{{ z.zone_name }} (Fee: {{ z.delivery_fee }} EGP)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <input name="plate_no" placeholder="Plate Number *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input name="license_no" placeholder="License Number *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Create Rider Account</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  function showTab(name) {
+    ["login", "customer", "partner", "rider"].forEach((t) => {
+      document.getElementById("panel-" + t).classList.toggle("hidden", t !== name);
+      const btn = document.getElementById("tab-" + t);
+      btn.className = t === name
+        ? "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white"
+        : "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-700";
+    });
+  }
+</script>
+{% endblock %}
