@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "customer_cart/_macros.html" as ui %}
+{% block title %}Order #{{ order.order_id }} placed · LocalDeliver{% endblock %}
+{% block content %}
+{{ ui.tabs(tab, cart_units) }}
+
+<div class="mx-auto max-w-3xl">
+  <section class="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+    <span class="mx-auto inline-flex rounded-full bg-emerald-100 p-4 text-emerald-600">{{ ui.icon("check", "w-10 h-10") }}</span>
+    <h1 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Order #{{ order.order_id }} is placed</h1>
+    <p class="mt-2 text-slate-500">
+      Placed {{ order.order_date.strftime("%d %b %Y at %H:%M") }} for delivery in {{ order.zone_name }}{% if profile and profile.active_address %} to {{ profile.active_address }}{% endif %}.
+    </p>
+    <dl class="mx-auto mt-6 grid max-w-xl grid-cols-1 gap-3 text-left sm:grid-cols-3">
+      <div class="rounded-xl bg-slate-50 p-4">
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Total</dt>
+        <dd class="mt-1 text-lg font-bold text-slate-900">{{ ui.egp(order.total_amount) }}</dd>
+      </div>
+      <div class="rounded-xl bg-slate-50 p-4">
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Paid with</dt>
+        <dd class="mt-1 text-lg font-bold text-slate-900">{{ order.payment_method }}</dd>
+      </div>
+      <div class="rounded-xl bg-slate-50 p-4">
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Voucher saved</dt>
+        <dd class="mt-1 text-lg font-bold {% if order.discount_amount %}text-emerald-700{% else %}text-slate-400{% endif %}">{{ ui.egp(order.discount_amount) }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  {# One part per business, each with its rider (h_OrderSubOrders) #}
+  <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <h2 class="font-semibold text-slate-900">{{ parts|length }} part{{ "s" if parts|length != 1 }}, one per business</h2>
+    <ul class="mt-4 divide-y divide-slate-100">
+      {% for p in parts %}
+        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div class="flex items-center gap-3">
+            <span class="rounded-xl bg-slate-100 p-2 text-slate-500">{{ ui.icon("store") }}</span>
+            <div>
+              <p class="font-medium text-slate-900">{{ p.business_name }}</p>
+              <p class="text-sm text-slate-500">
+                {% if p.rider_name %}Rider {{ p.rider_name }} is assigned{% else %}Waiting for a rider{% endif %}
+                · usually about {{ p.expected_delivery_time }} min
+              </p>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-700">{{ p.status }}</span>
+            <p class="mt-1 text-sm text-slate-600">{{ ui.egp(p.total_price) }} + {{ ui.egp(p.delivery_fee) }} delivery</p>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <div class="mt-6 flex flex-wrap justify-center gap-3">
+    <a href="{{ links.orders }}/{{ order.order_id }}" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">
+      {{ ui.icon("truck", "w-4 h-4") }} Track this order
+    </a>
+    <a href="/customer" class="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back to home</a>
+  </div>
+</div>
+{% endblock %}

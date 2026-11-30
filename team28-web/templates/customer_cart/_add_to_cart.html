@@ -1,0 +1,19 @@
+{#
+  Add-to-cart form for any customer page: the 3.6 business page, favorites and recommendations.
+  It posts to POST /customer/cart/add (routes/customer_cart.py), which starts a cart when the
+  active address has none, calls Add_To_Cart and brings the user back here with a message.
+
+  Usage, with `product_id` set:
+    {% with product_id = p.product_id %}{% include "customer_cart/_add_to_cart.html" %}{% endwith %}
+#}
+<form method="post" action="/customer/cart/add" class="flex flex-wrap items-center gap-2">
+  <input type="hidden" name="product_id" value="{{ product_id }}" />
+  <input type="hidden" name="next_url" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" />
+  <label class="sr-only" for="qty-{{ product_id }}">Quantity</label>
+  <input id="qty-{{ product_id }}" name="quantity" type="number" value="1" min="1" max="10" required
+         class="w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+  <label class="sr-only" for="note-{{ product_id }}">Note (optional)</label>
+  <input id="note-{{ product_id }}" name="notes" maxlength="255" placeholder="Note (optional)"
+         class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+  <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">Add to cart</button>
+</form>

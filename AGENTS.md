@@ -1,98 +1,198 @@
-# CSEN501 Databases I — Milestone 2 (Team 28)
+# CSEN501 Databases I: Milestone 3 (Team 28)
 
-SQL Server database for a local delivery marketplace (businesses, customers, riders, admins, zones).
-**Deadline: 19/11/2026, 11:59 PM.**
+Web application for the local delivery marketplace (admins, partners, riders, customers, zones), built on the course's Milestone 2 database.
+**Deadline: Thursday 03/12/2026, 11:59 PM. No late submissions.**
 
-The full assignment spec is in [docs/milestone2-spec.md](docs/milestone2-spec.md). It is the source of truth for table and column names, column order, types, constraints, procedure/function/view names, parameter order, output column order and error codes. Read the relevant section before writing any SQL. Don't guess names or signatures.
+Stack (decided 2026-11-30): **FastAPI** with server-rendered **Jinja2** pages, **Tailwind** for styling, plain JavaScript where a page needs it, and **SQL Server** through `pyodbc`. Pages are plain HTML forms. There is no SPA framework and no frontend build step.
 
-That markdown is a complete transcription of the original assignment PDF, [docs/Milestone 2, Project Description.pdf](<docs/Milestone 2, Project Description.pdf>), and its Section 6 summarizes the public tests guide in `tests/`. Reading the PDF is redundant. Open it only when it's actually needed, for example when something in the markdown spec is vague or looks wrong. If the PDF corrects the markdown, fix `docs/milestone2-spec.md` too.
+## Sources of truth
+
+- [docs/milestone3-spec.md](docs/milestone3-spec.md) has every MS3 requirement with build notes (Part A), plus the contract of the given database (Part B): signatures, parameter order, return codes in the order they're checked, side effects and result columns. **Read the section for the page you're building before writing it.** Don't guess names, parameter order or codes.
+- [MS3_Database_Solution.sql](MS3_Database_Solution.sql) is the course's MS2 solution handed out for MS3. It creates `LocalDeliveryMarketplace_Team_00`. **Don't edit it**: the graders run their own copy, so the website must work against it as given.
+- [docs/Milestone 3, Project Description.pdf](<docs/Milestone 3, Project Description.pdf>) is the original. The markdown transcribes it in full. Open the PDF only when the markdown looks wrong, and fix the markdown if it is.
+- `docs/ms2/` and `docs/Milestone 2, Project Description.pdf` are the MS2 archive. MS3 doesn't use them.
 
 ## Deliverable
 
-- One file, `Team_28.sql`, is the submission. It creates `LocalDeliveryMarketplace_Team_28`, then every required table, procedure, function and view **in the order of spec Section 4**.
-- It must run top to bottom on a fresh SQL Server instance without errors. Code that doesn't compile isn't graded.
-- `csen501-ms2.sqlproj` / `.slnx` is only a Visual Studio wrapper. Everything goes in `Team_28.sql`.
+`Team_28.zip` on CMS, containing:
+1. The website's source code: `team28-web/` without `.venv/`, `.env` or `__pycache__/`. It must run on a grader's machine from `requirements.txt` and the run steps in [README.md](README.md) (include the README in the zip).
+2. [Team_28.sql](Team_28.sql): our own helper views and functions. It must run without errors after `MS3_Database_Solution.sql` and `seed_data.sql`.
 
-## Hard rules (spec Section 1)
+## Hard rules (spec A1 and A2)
 
-- **Attribution:** put a comment with the implementing student's **name and university ID** directly above every `CREATE PROCEDURE`, `CREATE FUNCTION` and `CREATE VIEW`, with nothing in between. Items without one get no credit. Format used in this repo:
-  ```sql
-  -- Youssef Maged (64-20178)
-  CREATE PROCEDURE dbo.createAllTables AS
-  ```
-  If you don't know which team member an item belongs to, ask. Don't guess.
-- Follow names, column order, types, parameter order and output column order exactly. Don't add extra tables or columns.
-- Status and type columns hold only the values in spec Section 2.3. The tables have only the CHECKs of Appendix A, so procedures enforce the lists: a value taken from a parameter is checked with `NOT IN (...)` → -1, and a stored one is stored exactly as spelled in Section 2.3 (see `Checkout_Cart`'s payment method and `Create_Admin`'s role).
-- Stored procedures `RETURN 0` on success, or an error code from spec Section 2.4 (-1 to -9). Scalar int/decimal functions return the negative code. Login functions return 0 on any error. Table-valued functions return an empty table on any error.
-- On rejection or invalid input, leave the database unchanged. Report errors only with `RETURN <code>`, never `RAISERROR`/`THROW`; the grader fails a test where an error is raised.
-- No transactions (and no TRY/CATCH) in this milestone. Validate everything before the first write, so a rejected call has changed nothing.
-- If a requirement implies authorization but takes no ID to authorize with, skip the check (deferred to MS3).
-- Helper procedures and functions are allowed, but `dropAllProceduresFunctionsViews` must drop them too.
+1. **The database does the work.** Every action calls the Milestone 2 procedure, function or view named under **Uses** for its requirement. Python, JS and templates never re-implement MS2 business logic: no business-rule checks, status transitions, fee, discount, refund or commission formulas, or zone permission rules. The website checks input *format*, calls the database and shows the result. If a page needs data the given objects don't provide, add a read-only helper to `Team_28.sql` (see "Our SQL helpers").
+2. **SQL from Python is limited to:** `call_proc(...)`, `SELECT dbo.ScalarFunction(?, ...)`, and `SELECT ... FROM dbo.View` or `dbo.TableFunction(?, ...)` with a plain `WHERE`/`ORDER BY` on that object's own columns. No direct table access, and no joins or aggregates in Python SQL strings: those go into a helper. Combining the rows of two calls in Python (for example matching zones by `zone_id`) or adding up rows for display is fine.
+3. **Every action ends in a message (3.1.a).** Success names what happened in the user's words ("The voucher SUMMER10 was issued to Mona Ali."). A failure gives the **reason and how to fix it**, written for **this** action and **this** code: `get_error_message(rc, {code: "...", ...})` with a custom text for every code the procedure can return (listed in spec B3). The defaults in `errors.py` are only a fallback. When one code has several causes, use what the page already knows to name the real one, or list the causes. A login function returning 0 shows "Wrong username or password". Never show a raw SQL error, a traceback, a JSON error body or a bare code.
+4. **Navigation only through the UI (3.1.b).** Every page is reachable from menus, buttons and links. A successful POST redirects back with a flash (Post/Redirect/Get). A failed form re-renders with the user's input kept and the message shown.
+5. **Roles (3.1.c).** Every route depends on `require_role("<Role>")`. Super-Admin-only routes use `require_super_admin`, and their links and buttons are hidden from Zone Admins. Those features are `Reinstate_Business`, `Create_Admin`, `Assign_Admin_Zone`, `Create_Zone` and `Update_Zone_Fee`.
+6. **Own records only (3.1.d).** The user's own ID always comes from the session (`user["user_id"]`), never from a form, and is passed wherever a procedure takes `@admin_id`, `@super_admin_id`, `@customer_id`, `@partner_id` or `@rider_id`. Other IDs that refer to the user's records are derived or verified on the server, because many procedures don't check ownership (spec B3 marks them):
+   - `business_id` comes from `h_MyBusiness(partner_id)`, and `cart_id` from `dbo.h_MyActiveCart(customer_id)`. **Never accept either from the browser.**
+   - Verify before calling: `product_id` in `h_MyProducts(partner_id)`, `address_id` in `h_MyAddresses`, `card_id` in `h_MyCards`, `voucher_id` in `h_MyVouchers`, `order_id` in `My_Order_History(customer_id)`, `suborder_id` in `h_OrderSubOrders(<one of my orders>)`, `delivery_id` in `My_Active_Deliveries(rider_id)`. For example: `query_one("SELECT 1 AS ok FROM dbo.h_MyProducts(?) WHERE product_id = ?", ...)`. If the check fails, show a "not found" message and don't call the procedure.
+7. **Pick lists and input checks (3.1.e).**
+   - **Pick lists:** zones, businesses, products, addresses, cards, vouchers, customers and admins are picked from lists that show names.
+   - **Format checks, in the browser and again on the server before calling:** required fields, numbers, dates, phone exactly 11 digits, card exactly 16 digits, and every text no longer than its column (see Gotchas: the database truncates silently).
+   - **Passwords:** use `type="password"`.
+   - **Business limits** (10 per product, 50% discount, zone match, wallet balance) belong to the database. A page may show them as hints, but it still calls the procedure and shows that code's message.
+8. **Confirm what can't be undone (3.1.f).** Blacklisting, suspending, cancelling an order and deleting an address must confirm first, and so should rejecting a business and marking a delivery delivered. Use `onsubmit="return confirmAction(event, 'Title', 'What will happen')"`, and spell out the consequences: spec Part A lists each action's side effects (refunds, cancelled parts, deleted vouchers).
+9. Show names, not IDs. Order numbers such as "Order #12" are fine as references.
 
-## Team
+## Code layout and team rules
 
-Each member owns one work-split slot (spec Section 5) and every item in it. All 69 objects of Section 4 are implemented and attributed (2026-11-19).
+```
+team28-web/
+  main.py            FastAPI app, SessionMiddleware, routers, AuthRedirectException handler
+  db.py              get_connection (.env), query_all, query_one, query_scalar, call_proc
+  errors.py          DEFAULT_ERROR_MESSAGES, get_error_message(code, custom)
+  auth_utils.py      set_flash/pop_flash, get_current_user, home_url_for, require_role, require_super_admin
+  routes/auth.py     start page (/), /login, /register/{customer,partner,rider}, /logout
+  routes/<section>.py + templates/<section>/   one pair per spec section (table below)
+  templates/base.html  navbar per role, Log out, flash banner, confirm modal, Tailwind
+Team_28.sql          our SQL helpers (repo root)
+```
 
-| Slot (spec Section 5) | Member | University ID |
+| Spec | Route file (prefix) | Templates | Owner |
+|---|---|---|---|
+| 3.2 Admin accounts and governance | `routes/admin_gov.py` (`/admin`, admin home) | `templates/admin_gov/` | Mohamed Amr |
+| 3.3 Admin zones and insights | `routes/admin_insights.py` (`/admin/insights`) | `templates/admin_insights/` | not assigned yet |
+| 3.4 Partner and rider | `routes/partner_rider.py` (`/partner`, `/rider`) | `templates/partner_rider/` | not assigned yet |
+| 3.5 Customer account, cart and checkout | `routes/customer_cart.py` (`/customer`, customer home) | `templates/customer_cart/` | Mohand Essam |
+| 3.6 Customer browsing, orders and feedback | `routes/customer_orders.py` (`/customer/browse`) | `templates/customer_orders/` | not assigned yet |
+
+- Work only in the route file and template folder of the section you're implementing. Ask if it isn't clear which section that is.
+- **Shared files:** `main.py`, `db.py`, `errors.py`, `auth_utils.py`, `routes/auth.py` and `templates/base.html`. Change them only after the team agrees (Mohamed wrote the starter).
+- **`Team_28.sql` is shared too.** Add helpers only in your section's block.
+- **A problem in someone else's file:** report it instead of editing it.
+- **Cross-section links:** a page may link or post to another section's route. Proposed paths, to be agreed with the section owners:
+  - **3.5 (built):**
+    - pages: `/customer` (home, which links to the 3.6 pages), `/customer/addresses`, `/customer/cards`, `/customer/cart`, `/customer/checkout`, `/customer/checkout/placed/{order_id}`;
+    - `POST /customer/cart/add` with `product_id`, `quantity`, `notes` and `next_url`. It starts a cart when the active address has none, then sends the user back to `next_url` with a message. The 3.6 business, favorites and recommendation pages post here by including `templates/customer_cart/_add_to_cart.html` with `product_id` set.
+  - **3.6 (proposed):** `/customer/browse` (search and categories), `/customer/browse/business/{business_id}`, `/customer/browse/favorites`, `/customer/browse/orders`, `/customer/browse/orders/{order_id}`. The 3.5 home and order-placed pages already link to these paths, so they 404 until 3.6 adds them.
+  - **Redirects:** a successful checkout goes to `/customer/checkout/placed/{order_id}`, which links to that order's 3.6 tracking page. A successful reorder should go to `/customer/cart`.
+
+## Conventions (team28-web)
+
+- **Responses:** `request.app.state.templates.TemplateResponse(request, "section/page.html", {"request": request, "user": user, "flash": pop_flash(request), ...})`. The request comes **first**; putting the file name first crashes with `TypeError: unhashable type: 'dict'`. `base.html` reads `user` and `flash` from every context.
+- **Templates:** every page starts with `{% extends "base.html" %}` and fills `{% block title %}` and `{% block content %}`. Use Tailwind utility classes in the starter's look: white rounded cards on slate-50, indigo primary buttons, red for destructive actions.
+- **Database access:** only the `db.py` helpers. `call_proc` adds `SET NOCOUNT ON`, returns the procedure's code and commits.
+- **Handler shape:** load the session user, check the input format, verify ownership (rule 6), call the database, map the code to a message, then redirect on success or re-render on failure.
+- **Form fields:** text fields that may be empty are `str = Form("")`, turned into `None` when blank before the call. Numbers, dates and times also arrive as `str` and are converted in the handler. A failed conversion is a form error, never a 422 page.
+- **Values sent to the database:** dates as `'YYYY-MM-DD'`, times as `'HH:MM'`, money as `Decimal`, BIT as `True`/`False`, NULL as `None`.
+- **Report pages:** the date range comes from a form. The default range must include the seed's orders (2026-09-01 to 2026-09-21), for example from the start of the year to today. Check from ≤ to before calling.
+- **Charts:** Chart.js, included by the page itself inside its content block until `base.html` has a scripts block.
+
+## Our SQL helpers (Team_28.sql)
+
+- **Location and order:** the repo-root `Team_28.sql` starts with `USE LocalDeliveryMarketplace_Team_00;`. It runs after the given script and seed, and must also run again without errors.
+- **Shape:** `CREATE OR ALTER` views, inline table-valued functions and scalar functions only. Helpers only **read**: every write goes through a Milestone 2 procedure.
+- **Naming and comments:** names start with `h28_`, so they're distinct from the given `h_` helpers. Put a comment directly above each one naming the requirement and page that use it, e.g. `-- 3.5.e checkout: per-business subtotal and delivery fee`. Group them in blocks per section, from 3.2 to 3.6.
+- **Build on the given objects** where possible (e.g. `h28_OrderTracking` reads `h_OrderSubOrders` and `ZoneDeliveryPerformance`), so the spec's **Uses** objects stay visible.
+- **Style:** 4-space indentation, uppercase keywords, a `dbo.` prefix on every object, CRLF line endings.
+
+Helpers, built and planned (each section's owner writes theirs; the design is in the spec section):
+
+| Helper | Section | Gives |
 |---|---|---|
-| 1: Accounts and admin governance | Mohamed Amr | 64-24301 |
-| 2: Partners and catalog | Retag Atef | 64-21789 |
-| 3: Shopping and ordering | Mohand Essam | 64-29300 |
-| 4: Database, zones and business moderation | Youssef Maged | 64-20178 |
-| 5: Riders, ratings and monitoring | Farida Tarek | 64-29168 |
+| `h28_ProductInfo(product_id)` (built) | 3.5.d | the product's name and its business's name and zone, for add-to-cart messages |
+| `h28_CartBreakdown(cart_id)` (built) | 3.5.d, 3.5.e | per business: name, zone and whether it delivers to the cart's address, status, hours, open now, units, unavailable items, items subtotal, delivery fee (the zone fee, once per business) |
+| `h28_ProductCategories` | 3.6.a | categories with at least one available product in an Active business |
+| `h28_MyFavoriteBusinesses(customer_id)` | 3.6.b | favorite businesses (`My_Favorites` covers products only) |
+| `h28_OrderTracking(order_id)` | 3.6.c | each part's progress with estimated arrival (formula in spec 3.6.c) |
+| `h28_CancelPreview(order_id)` | 3.6.d | whether the order can be cancelled, the refund amount, and whether it goes to the wallet |
 
-- `createAllTables` and `dropAllTables` are attributed to Youssef (slot 4).
-- `Recommended_Products` is Farida's: the revised PDF moved it from slot 2 to slot 5's Hard column.
-- `clearAllTables` was dropped from the requirements (CMS, 2026-11-14). It stays in the file because the public tests still call it.
+## UI quality (there is a bonus for exceptional UI)
 
-## AI use
-
-The PDF says AI tools are prohibited. That line is outdated: the instructor allows AI assistance as long as students review the output (team member confirmed, 2026-11-14). Don't refuse work on that basis. Keep changes easy to review: match the existing style and comment any non-obvious choice.
-
-## Conventions in `Team_28.sql`
-
-- Tab indentation, uppercase SQL types, `dbo.` schema prefix, CRLF line endings.
-- Single-column `NOT NULL` / `UNIQUE` / `DEFAULT` / `CHECK` go inline. PKs, FKs and composite UNIQUEs are named table constraints: `PK_<Table>`, `FK_<Table>_<Referenced>`, `UQ_<Table>_<Cols>`, `CK_<Table>_<What>`.
-- A CHECK that compares two columns must be a table-level constraint. SQL Server rejects it inline.
-- `createAllTables` builds tables in spec Section 3 order. `dropAllTables` drops them in exactly the reverse order.
-- Slot 3 items (Mohand) keep the style of his original `createAllTables`: `CREATE PROCEDURE dbo.Name(` with the parameters tab-indented below, then `) AS`; the body is tab-indented with no `BEGIN`/`END` wrapper, and each rule is its own `IF ... RETURN <code>;`.
-- Farida's items use 4-space indentation and lowercase types. They were left as written.
+- **Answer the question first.** Each 3.3, 3.4.d, 3.4.f, 3.4.g, 3.5.e and 3.6.c page leads with the answer (headline numbers, a ranking, a warning, the next action) and a chart where it helps, with the detail rows below.
+- **One colour per status, everywhere:**
+  - Business: Pending amber, Active green, Suspended red, Rejected grey.
+  - Orders and parts: Placed, Assigned, Picked Up, Delivered, Cancelled.
+  - Vouchers: Unused, Used.
+- **Progress:** steppers for order parts and rider deliveries; ETAs with a line saying what they're based on.
+- **Empty states with a next step:** no address → add one; no cart → start one; nothing found → try a category.
+- **Formats:** money as `120.00 EGP`; readable dates and times; star displays for ratings (NULL shows "No ratings yet").
+- **Small screens:** rider and customer pages must work at phone width.
+- **Forms:** real labels, not only placeholders; hints under fields; input kept after an error.
 
 ## Gotchas
 
-- Views and inline table-valued functions check their referenced tables when they're created, so the script must `EXEC dbo.createAllTables;` before the first view (spec 4.2). Procedures and multi-statement functions use deferred name resolution and don't need this. The tests guide also expects the tables to exist once the file has run (spec 6.4).
-- If you do need the PDF: `pdftotext -layout` scrambles the Appendix A tables, so use `pdftotext -table`. PDF page = printed page + 1.
-- The PDF marks revisions by colour: green is new, red was moved, and red with strikethrough is removed. Text extraction loses colour and strikethrough. When something in the spec looks contradictory, check those marks before asking anyone. With `pypdf`, the fill colour tracked through `extract_text(visitor_operand_before=...)` finds coloured text. Red lines or rectangles drawn on a page are the strikethroughs.
+- **The database truncates silently.** A `CHAR`/`VARCHAR` parameter cuts off a longer value with no error. Checked 2026-11-30: a 17-digit card was saved as 16 digits with code 0, a 12-digit phone was saved as 11, and a 35-character username was cut to 30 (logging in with the long name still works). So check exact lengths before calling. Column sizes:
+  - first, middle and last name 30, username 30, password 30, email 100, phone 11;
+  - address 150, business name 100, business and product description 255, website 255;
+  - product name 100, category 50, cuisine, food category and pharmacy type 50, zone name 50;
+  - promo code 30, reasons 255, cart notes 255, feedback headline 100, feedback description 500;
+  - card holder 100, vehicle type 30, plate 15, license 20.
+- **Passwords are case-insensitive** in the given database (collation `SQL_Latin1_General_CP1_CI_AS`): `pass@001` signs in as `mona.hassan`. That's the given database's behaviour, so leave it.
+- **Seed dates:** all orders are from September 2026 and nothing is from today. So `Platform_Health_Snapshot`'s "today" numbers are 0, report pages open empty unless the default range covers September, and the open orders 6, 7 and 8 have parts whose ETA has already passed (handle "running late").
+- **The procedures don't hand back new IDs.** After `Checkout_Cart`, the new order is the newest row of `My_Order_History`. `Toggle_Favorite` returns 0 whether it added or removed, so read the state first.
+- **`h_MyActiveCart`** returns NULL when the *active* address has no Active cart, even if other addresses have one. Changing the active address switches carts.
+- **Overly broad results:** `Nearby_Businesses_By_Category` includes other zones, whose products can't be added (-5). `BusinessRatingsSummary` includes Pending and Rejected businesses.
+- **Raw errors still get through.** For now an SQL error raised inside `call_proc` or `query_*`, or a FastAPI 422 from a mistyped `Form` field, reaches the browser raw (see Open items). Validate input so the database never receives malformed values.
+- **The seed file targets the wrong database.** `tests/seed_data.sql` (the MS2 kit's copy) starts with `USE LocalDeliveryMarketplace_Team_XX;`. Run it with the name replaced (below), and don't edit the file.
+- **Resetting needs a drop first:** `MS3_Database_Solution.sql` fails if the database already exists, so drop it before re-running.
 
-## Testing locally
+## Running locally
 
-**Public tests:** `tests/` holds the course's public test kit: `grader.py`, `public_tests.sql` (109 tests), `seed_data.sql` and a guide PDF. Spec Section 6 explains how to run them and read the results. Don't edit these files. Notes:
-- It runs from this repo's layout: `python tests/grader.py <file.sql> --server "(localdb)\MSSQLLocalDB"`. It needs `pip install pyodbc`; an ODBC driver comes with SQL Server.
-- It drops and rebuilds the database named in the file's `CREATE DATABASE` line, then leaves it behind loaded with the seed data. To keep `LocalDeliveryMarketplace_Team_28` intact, grade a copy outside the repo with the name changed. The name must stay `LocalDeliveryMarketplace_Team_<something>`, e.g. `sed 's/LocalDeliveryMarketplace_Team_28/LocalDeliveryMarketplace_Team_ChkTmp/g'`. Drop that database afterwards.
-- It writes `<file>_results.txt` next to the `.sql` file it was given.
-- 2026-11-19: 109 of 109 public tests pass.
+Database (Git Bash, repo root; checked 2026-11-30 on LocalDB). Use whichever instance you put in `.env`:
 
-**Team private tests:** [tests/team_private_tests.sql](tests/team_private_tests.sql) is ours, not part of the course kit. It has 405 checks of edge cases the TAs' private tests may use, plus path tests, and reuses the course seed data. Run `Team_28.sql`, then `sqlcmd -S "(localdb)\MSSQLLocalDB" -i tests\team_private_tests.sql`. Both use `LocalDeliveryMarketplace_Team_28`, so to keep that database intact run renamed copies of both files, as for the grader. It prints only failures and a pass count. It ends by dropping the tables, procedures, functions and views to test 4.1, so run `Team_28.sql` again afterwards. A check marked "(our choice)" pins down one of the open return codes below. Update it if CMS decides otherwise. 2026-11-19: 405 of 405 pass.
+```bash
+SERVER='(localdb)\MSSQLLocalDB'    # or '(localdb)\ProjectModels', 'localhost\SQLEXPRESS'
+DB=LocalDeliveryMarketplace_Team_00
+sqlcmd -S "$SERVER" -b -Q "IF DB_ID('$DB') IS NOT NULL BEGIN ALTER DATABASE $DB SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE $DB; END"
+sqlcmd -S "$SERVER" -b -i MS3_Database_Solution.sql
+sed "s/LocalDeliveryMarketplace_Team_XX/$DB/" tests/seed_data.sql > seed_00.sql && sqlcmd -S "$SERVER" -b -i seed_00.sql; rm -f seed_00.sql
+sqlcmd -S "$SERVER" -b -i Team_28.sql
+```
 
-**Ad-hoc checks:** SQL Server LocalDB is installed: `sqlcmd -S "(localdb)\MSSQLLocalDB"`. The script drops and recreates `LocalDeliveryMarketplace_Team_28`. To test without clobbering someone's working database:
-1. Copy the script and replace the database name with a throwaway one, e.g. `sed 's/LocalDeliveryMarketplace_Team_28/Test_Team_28/g'`.
-2. Append test statements (`EXEC dbo.createAllTables;`, sample inserts, ...) and finish with `USE master; DROP DATABASE Test_Team_28;`.
-3. Run `sqlcmd -S "(localdb)\MSSQLLocalDB" -i <file>`. From Git Bash, pass a Windows path (`cygpath -w`).
+The first command drops the database: it is the reset, and it discards everything the website changed.
 
-## Settled by the TA (office hours, 2026-11-19)
+Website (PowerShell, inside `team28-web/`):
+1. `py -m venv .venv`, then `.\.venv\Scripts\Activate.ps1`, then `pip install -r requirements.txt`.
+2. Copy `.env.example` to `.env` (it's gitignored) and set `DB_SERVER`. If `pyodbc` reports a driver error, switch `DB_DRIVER` between `ODBC Driver 17 for SQL Server` and `ODBC Driver 18 for SQL Server`; both are installed here.
+3. `uvicorn main:app --reload` (run it from `team28-web/`, because the templates path is relative), then open http://127.0.0.1:8000.
 
-- No transactions in this milestone.
-- Passwords are case-sensitive: the login functions and `Change_Password` compare with `COLLATE Latin1_General_CS_AS`. Trailing spaces are still ignored, as in any SQL Server `=`.
-- Tables use exactly the Appendix A definitions, so there are no `CHECK (... IN (...))` constraints. Procedures enforce the Section 2.3 lists (see Hard rules).
-- Cancelled orders stay in the tables, but queries leave them out. `Recommended_Products` ignores them both for "ordered categories" and for "products already ordered".
-- An ID of the wrong user type returns -3 in every procedure (team decision). A NULL ID is still -1. `Assign_Admin_Zone` returns -3 when its target isn't an admin at all, and -1 when the target is a Super Admin, as the public tests expect.
+There are no automated tests for MS3. Test each page by hand with the seed accounts, including the failure codes (spec B3), and reset the database afterwards. Seed accounts (password `Pass@0NN`, where NN is the user ID):
 
-## Open questions (ask on CMS)
+| Account | User | Use it for |
+|---|---|---|
+| `mona.hassan` / `Pass@001` | Super Admin | everything admin |
+| `karim.adel` / `Pass@002` | Zone Admin, Maadi | zone limits (-3); blacklisted customer 21 |
+| `hana.samir` / `Pass@003` | Zone Admin, Zamalek | zone limits |
+| `tarek.fouad` / `Pass@004` | partner, Koshary El Tahrir (Active, Maadi) | products, sales |
+| `dina.fathy` / `Pass@008` | partner, Zamalek Pharmacy (Pending) | pending state, approval |
+| `rania.ezz` / `Pass@009` | partner, Sweet Corner (Suspended) | suspended state (-4) |
+| `nabil.fares` / `Pass@024` | partner, Nile Sweets (Rejected) | re-registering |
+| `mai.lotfy` / `Pass@011` | partner without a business | first registration |
+| `ali.ibrahim` / `Pass@012` | rider, Maadi, available, active deliveries | rider pages |
+| `yehia.saad` / `Pass@014` | rider, Maadi, unavailable | availability |
+| `ahmed.salem` / `Pass@017` | customer, wallet 500, vouchers WELCOME50 and SAVE10, 4 addresses | cart and checkout |
+| `sara.mostafa` / `Pass@018` | customer, wallet 50 | wallet too low (-7) |
+| `youssef.amin` / `Pass@021` | Blacklisted customer | login refused |
 
-- Return codes the spec and the public tests leave open. Each is a judgment call; change it if CMS says otherwise:
-  - `Checkout_Cart`: invalid voucher (another customer's, Used, expired or missing) → -1; a business closed now (BR-6) → -4; no available rider → -8, checked after the payment check (-7).
-  - `Create_Cart`: customer without an active address → -1.
-  - `Remove_From_Cart`: product not in the cart → -9.
-  - `Add_To_Cart`, `Remove_From_Cart` and `Toggle_Favorite` don't check for Blacklisted customers, because BR-1 doesn't list those actions.
-  - `Update_Business_Info`: a NULL phone adds no phone, and a NULL website clears the website.
-- Section 2.3 lists the actions as Add, Update, Remove, but the public tests call `Update_Delete_Customer_Address` with `'Update'` and `'Delete'`. It accepts `'Update'`, `'Delete'` and `'Remove'`.
+## Open items
+
+Gaps in the starter. They sit in shared files, so agree on them with the team before anyone changes them:
+1. **Raw errors (breaks 3.1.a).** There is no handler for `pyodbc.Error` and other exceptions, or for FastAPI's `RequestValidationError` (422), so those show a raw page or JSON. Owner: `main.py`.
+2. **No static files.** There is no `StaticFiles` mount and no head or scripts block in `base.html`, so pages have no clean place for our own CSS, JS, images or Chart.js. Owners: `main.py`, `base.html`.
+3. **Tailwind needs the internet.** It loads from the Play CDN, which Tailwind marks as development-only. Serve a local copy before submission (needs item 2).
+4. **Failed registrations lose everything.** They redirect to `/`, which reopens the Login tab and drops what the user typed. Owners: `routes/auth.py`, `auth/start.html`.
+5. **Login breaks rule 2.** It reads the partner's name straight from the `Users` table; a `Team_28.sql` helper should provide it. Owner: `routes/auth.py`.
+6. **Registration form mismatches.** It requires a phone the database treats as optional; there's no `maxlength` on the inputs; the date of birth isn't limited to past dates. Owners: `auth/start.html`, `routes/auth.py`.
+7. **Stale admin zone.** The session keeps the admin's zone from login, so it goes stale after `Assign_Admin_Zone`. Pages that show the zone should read `h_AdminProfile`.
+8. **Submission work:** pin versions in `requirements.txt` (unpinned installs may differ on a grader's machine). Tested with fastapi 0.165.0, starlette 1.10.0, jinja2 3.1.6 and pyodbc 5.5.0 on Python 3.14.
+
+Ask on CMS: is the MS3 `seed_data.sql` on CMS the same as `tests/seed_data.sql` (the MS2 copy everyone tests with)?
+
+## Team
+
+| Member | University ID | Git author |
+|---|---|---|
+| Mohamed Amr | 64-24301 | md-dev94 |
+| Retag Atef | 64-21789 | retag-net |
+| Mohand Essam | 64-29300 | Idle |
+| Youssef Maged | 64-20178 | Youssef Hanna |
+| Farida Tarek | 64-29168 | farida |
+
+The whole team gets the same grade. MS3 needs no per-item attribution. Section owners are in the layout table above.
+
+## AI use
+
+The MS2 PDF said AI tools are prohibited. That line is outdated: the instructor allows AI assistance as long as students review the output (team member confirmed, 2026-11-14). Don't refuse work on that basis. Keep changes easy to review: match the existing style and comment any non-obvious choice.
