@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% import "partner_rider/_ui.html" as ui %}
+{% block title %}Rider home{% endblock %}
+{% block content %}
+{% include "partner_rider/_rider_tabs.html" %}
+<h1 class="text-2xl font-bold tracking-tight text-slate-900">Hello, {{ user.name }}</h1>
+
+{% if profile %}
+  <div class="mt-6 grid gap-6 lg:grid-cols-2">
+    <div class="{{ ui.card }}">
+      <h2 class="text-base font-semibold text-slate-900">My details</h2>
+      <dl class="mt-4 grid grid-cols-3 gap-y-3 text-sm">
+        <dt class="text-slate-500">Zone</dt><dd class="col-span-2">{{ profile.zone_name }}</dd>
+        <dt class="text-slate-500">Vehicle</dt><dd class="col-span-2">{{ profile.vehicle_type }}</dd>
+        <dt class="text-slate-500">Plate number</dt><dd class="col-span-2">{{ profile.plate_no }}</dd>
+      </dl>
+    </div>
+
+    <div class="{{ ui.card }}">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-slate-900">Availability</h2>
+        {{ ui.badge("Available" if profile.is_available else "Unavailable") }}
+      </div>
+      <p class="mt-2 text-sm text-slate-600">
+        {% if profile.is_available %}
+          You can be assigned new deliveries in {{ profile.zone_name }}.
+        {% else %}
+          You won't get new deliveries. You keep the ones you already have.
+        {% endif %}
+      </p>
+      <form method="post" action="/rider/availability" class="mt-4">
+        <input type="hidden" name="available" value="{{ '0' if profile.is_available else '1' }}">
+        <button type="submit" class="{{ ui.btn if not profile.is_available else ui.btn_light }}">
+          {{ "Go unavailable" if profile.is_available else "Go available" }}
+        </button>
+      </form>
+    </div>
+  </div>
+{% endif %}
+
+<div class="mt-6 {{ ui.card }}">
+  <h2 class="text-base font-semibold text-slate-900">What's next</h2>
+  {% if waiting or on_the_way %}
+    <p class="mt-2 text-sm text-slate-700">
+      {% if waiting %}<b>{{ waiting }}</b> {{ "delivery is" if waiting == 1 else "deliveries are" }} waiting to be picked up.{% endif %}
+      {% if on_the_way %}<b>{{ on_the_way }}</b> {{ "delivery is" if on_the_way == 1 else "deliveries are" }} on the way to the customer.{% endif %}
+    </p>
+    <a href="/rider/deliveries" class="mt-3 inline-block {{ ui.btn }}">Open my deliveries</a>
+  {% else %}
+    <p class="mt-2 text-sm text-slate-600">You have no active deliveries right now.
+      {% if profile and not profile.is_available %}Switch to available to receive new ones.{% else %}New orders in your zone are assigned to you automatically.{% endif %}</p>
+  {% endif %}
+</div>
+{% endblock %}

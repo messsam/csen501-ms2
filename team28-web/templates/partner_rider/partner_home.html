@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% import "partner_rider/_ui.html" as ui %}
+{% block title %}My business{% endblock %}
+{% block content %}
+{% include "partner_rider/_partner_tabs.html" %}
+<h1 class="text-2xl font-bold tracking-tight text-slate-900">My business</h1>
+
+{% if business is none %}
+  <div class="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-6">
+    <h2 class="text-lg font-semibold text-indigo-900">Register your business</h2>
+    <p class="mt-1 text-sm text-indigo-800">Your business stays <b>Pending</b> until an admin approves it. After that customers can find it and you can add products.</p>
+  </div>
+{% else %}
+  {% set banner = {
+    "Pending": "border-amber-200 bg-amber-50 text-amber-900",
+    "Active": "border-emerald-200 bg-emerald-50 text-emerald-900",
+    "Suspended": "border-red-200 bg-red-50 text-red-900",
+    "Rejected": "border-slate-300 bg-slate-100 text-slate-800"} %}
+  <div class="mt-4 rounded-2xl border p-6 {{ banner.get(business.status, '') }}">
+    <div class="flex flex-wrap items-center gap-3">
+      <h2 class="text-lg font-semibold">{{ business.business_name }}</h2>
+      {{ ui.badge(business.status) }}
+    </div>
+    <p class="mt-2 text-sm">
+      {% if business.status == "Pending" %}
+        Waiting for an admin to approve it. Customers can't see it yet. You can still update its hours and website below.
+      {% elif business.status == "Active" %}
+        Customers in {{ business.zone_name }} can find your business and order from it.
+      {% elif business.status == "Suspended" %}
+        An admin suspended your business. <b>Reason:</b> {{ business.suspension_reason or "no reason was given" }}.
+        Your products are hidden and you can't add or change them. After an admin reinstates the business, reactivate your products on the Products page.
+      {% else %}
+        An admin rejected this registration. Fix the details in the form below and register again.
+      {% endif %}
+    </p>
+  </div>
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-2">
+    <div class="{{ ui.card }}">
+      <h2 class="text-base font-semibold text-slate-900">Details</h2>
+      <dl class="mt-4 grid grid-cols-3 gap-y-3 text-sm">
+        <dt class="text-slate-500">Type</dt>
+        <dd class="col-span-2">{{ business.business_type }}
+          {% if business.business_type == "Restaurant" %}· {{ business.cuisine_type }}, {{ business.food_category }}
+          {% else %}· {{ business.pharmacy_type }}{% endif %}</dd>
+        <dt class="text-slate-500">Zone</dt><dd class="col-span-2">{{ business.zone_name }}</dd>
+        <dt class="text-slate-500">Hours</dt>
+        <dd class="col-span-2">
+          {% if business.opening_hour == business.closing_hour %}Open 24 hours
+          {% else %}{{ business.opening_hour.strftime("%H:%M") }} to {{ business.closing_hour.strftime("%H:%M") }}{% endif %}
+        </dd>
+        <dt class="text-slate-500">Delivery time</dt><dd class="col-span-2">about {{ business.expected_delivery_time }} minutes</dd>
+        <dt class="text-slate-500">Website</dt><dd class="col-span-2">{{ business.link_website or "None yet" }}</dd>
+        <dt class="text-slate-500">Description</dt><dd class="col-span-2">{{ business.description or "None yet" }}</dd>
+        <dt class="text-slate-500">Phones</dt>
+        <dd class="col-span-2">{% if phones %}{% for p in phones %}{{ p.phone }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}None yet{% endif %}</dd>
+      </dl>
+    </div>
+
+    {% if business.status != "Rejected" %}
+    <div class="{{ ui.card }}">
+      <h2 class="text-base font-semibold text-slate-900">Update hours, website or phone</h2>
+      <form method="post" action="/partner/business/update" class="mt-4 space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          {{ ui.field("Opens at", "opening_hour", upd.opening_hour, type="time") }}
+          {{ ui.field("Closes at", "closing_hour", upd.closing_hour, type="time") }}
+        </div>
+        <p class="-mt-2 text-xs text-slate-500">Same opening and closing time means open 24 hours. A closing time earlier than the opening time means open past midnight.</p>
+        {{ ui.field("Website", "link_website", upd.link_website, maxlength=255, hint="You can change the website here, but not remove it.") }}
+        {{ ui.field("Add a phone number", "phone", upd.phone, maxlength=11, pattern="[0-9]{11}", hint="11 digits. It is added to your phones; the existing ones stay.") }}
+        <button type="submit" class="{{ ui.btn }}">Save changes</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if business is none or business.status == "Rejected" %}
+  <div class="mt-6 {{ ui.card }}">
+    <h2 class="text-base font-semibold text-slate-900">{{ "Register again" if business else "Business details" }}</h2>
+    <form method="post" action="/partner/business/register" class="mt-4 grid gap-4 sm:grid-cols-2">
+      {{ ui.field("Business name", "name", reg.name, required=True, maxlength=100) }}
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Zone <span class="text-red-500">*</span></span>
+        <select name="zone_id" required class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+          <option value="">Choose a zone</option>
+          {% for z in zones %}
+            <option value="{{ z.zone_id }}" {% if reg.zone_id|string == z.zone_id|string %}selected{% endif %}>{{ z.zone_name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="block sm:col-span-2">
+        <span class="text-sm font-medium text-slate-700">Description</span>
+        <textarea name="description" rows="2" maxlength="255" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">{{ reg.description or "" }}</textarea>
+      </label>
+      {{ ui.field("Website", "link_website", reg.link_website, maxlength=255) }}
+      {{ ui.field("Phone", "phone", reg.phone, maxlength=11, pattern="[0-9]{11}", hint="Optional. 11 digits.") }}
+      {{ ui.field("Opens at", "opening_hour", reg.opening_hour, type="time", required=True) }}
+      {{ ui.field("Closes at", "closing_hour", reg.closing_hour, type="time", required=True, hint="Same time as opening means open 24 hours; earlier than opening means past midnight.") }}
+      {{ ui.field("Expected delivery time (minutes)", "expected_delivery_time", reg.expected_delivery_time, type="number", min=1, required=True) }}
+
+      <fieldset class="sm:col-span-2">
+        <legend class="text-sm font-medium text-slate-700">Business type <span class="text-red-500">*</span></legend>
+        <div class="mt-2 flex gap-6">
+          {% for t in ["Restaurant", "Pharmacy"] %}
+            <label class="inline-flex items-center gap-2 text-sm">
+              <input type="radio" name="business_type" value="{{ t }}" required onchange="showTypeFields()" {% if reg.business_type == t %}checked{% endif %}> {{ t }}
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div id="restaurant-fields" class="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+        {{ ui.field("Cuisine type", "cuisine_type", reg.cuisine_type, maxlength=50, hint="The cooking style, e.g. Egyptian, Italian, Chinese, Lebanese.") }}
+        {{ ui.field("Food category", "food_category", reg.food_category, maxlength=50, hint="What you mainly serve, e.g. Fast Food, Grills, Seafood, Pizza, Desserts.") }}
+      </div>
+      <div id="pharmacy-fields" class="sm:col-span-2">
+        {{ ui.field("Pharmacy type", "pharmacy_type", reg.pharmacy_type, maxlength=50, hint="The kind of pharmacy, e.g. Retail, Hospital, Online.") }}
+      </div>
+      <div class="sm:col-span-2">
+        <button type="submit" class="{{ ui.btn }}">{{ "Register again" if business else "Register business" }}</button>
+      </div>
+    </form>
+  </div>
+  <script>
+    function showTypeFields() {
+      const chosen = document.querySelector('input[name="business_type"]:checked');
+      document.getElementById("restaurant-fields").classList.toggle("hidden", !chosen || chosen.value !== "Restaurant");
+      document.getElementById("pharmacy-fields").classList.toggle("hidden", !chosen || chosen.value !== "Pharmacy");
+    }
+    showTypeFields();
+  </script>
+{% endif %}
+{% endblock %}

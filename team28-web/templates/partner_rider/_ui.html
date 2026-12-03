@@ -1,0 +1,54 @@
+{# Small building blocks shared by the 3.4 pages: status badges, money, the delivery stepper and form fields. #}
+{% set btn = "rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" %}
+{% set btn_light = "rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200" %}
+{% set card = "rounded-2xl border border-slate-200 bg-white p-6" %}
+
+{% macro badge(text) -%}
+{%- set colors = {"Pending": "bg-amber-100 text-amber-800", "Active": "bg-emerald-100 text-emerald-800",
+    "Suspended": "bg-red-100 text-red-800", "Rejected": "bg-slate-200 text-slate-700",
+    "Assigned": "bg-indigo-100 text-indigo-800", "Picked Up": "bg-amber-100 text-amber-800",
+    "Delivered": "bg-emerald-100 text-emerald-800", "Cancelled": "bg-slate-200 text-slate-700",
+    "Available": "bg-emerald-100 text-emerald-800", "Hidden": "bg-slate-200 text-slate-700", "Unavailable": "bg-slate-200 text-slate-700"} -%}
+<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ colors.get(text, 'bg-slate-100 text-slate-700') }}">{{ text }}</span>
+{%- endmacro %}
+
+{% macro egp(amount) -%}{{ "{:,.2f}".format(amount or 0) }} EGP{%- endmacro %}
+
+{% macro stepper(status) -%}
+{%- set steps = ["Assigned", "Picked Up", "Delivered"] -%}
+{%- set current = steps.index(status) if status in steps else -1 -%}
+<ol class="flex flex-wrap items-center gap-2 text-xs font-medium">
+  {% for step in steps %}
+    <li class="flex items-center gap-2">
+      <span class="flex h-6 w-6 items-center justify-center rounded-full {{ 'bg-indigo-600 text-white' if loop.index0 <= current else 'bg-slate-200 text-slate-500' }}">{{ loop.index }}</span>
+      <span class="{{ 'text-slate-900' if loop.index0 == current else 'text-slate-500' }}">{{ step }}</span>
+    </li>
+    {% if not loop.last %}<li class="h-px w-6 bg-slate-300"></li>{% endif %}
+  {% endfor %}
+</ol>
+{%- endmacro %}
+
+{% macro field(label, name, value="", type="text", hint="", required=False, maxlength=None, pattern=None, min=None, step=None, placeholder="") -%}
+<label class="block">
+  <span class="text-sm font-medium text-slate-700">{{ label }}{% if required %} <span class="text-red-500">*</span>{% endif %}</span>
+  <input type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}"
+         class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+         {% if required %}required{% endif %}
+         {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+         {% if pattern %}pattern="{{ pattern }}"{% endif %}
+         {% if min is not none %}min="{{ min }}"{% endif %}
+         {% if step %}step="{{ step }}"{% endif %}
+         {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}>
+  {% if hint %}<span class="mt-1 block text-xs text-slate-500">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro stars(rows) -%}
+{% for s in rows %}
+  <div class="flex items-center gap-3 text-sm">
+    <span class="w-10 text-slate-600">{{ s.stars }} ★</span>
+    <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-amber-400" style="width: {{ s.pct }}%"></div></div>
+    <span class="w-8 text-right text-slate-600">{{ s.count }}</span>
+  </div>
+{% endfor %}
+{%- endmacro %}

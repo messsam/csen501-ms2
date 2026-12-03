@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% import "partner_rider/_ui.html" as ui %}
+{% block title %}My performance{% endblock %}
+{% block content %}
+{% include "partner_rider/_rider_tabs.html" %}
+<h1 class="text-2xl font-bold tracking-tight text-slate-900">My performance</h1>
+
+<form method="get" action="/rider/performance" class="mt-4 flex flex-wrap items-end gap-3 {{ ui.card }}">
+  <label class="block"><span class="text-sm font-medium text-slate-700">From</span>
+    <input type="date" name="from_date" value="{{ start.isoformat() }}" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+  <label class="block"><span class="text-sm font-medium text-slate-700">To</span>
+    <input type="date" name="to_date" value="{{ end.isoformat() }}" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+  <button type="submit" class="{{ ui.btn }}">Show</button>
+</form>
+
+<div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="{{ ui.card }}">
+    <p class="text-sm text-slate-500">Earned in this period</p>
+    <p class="mt-1 text-2xl font-bold text-slate-900">{{ ui.egp(earnings.total_earnings if earnings else 0) }}</p>
+    <p class="mt-1 text-xs text-slate-500">80% of the delivery fees</p>
+  </div>
+  <div class="{{ ui.card }}">
+    <p class="text-sm text-slate-500">Deliveries completed</p>
+    <p class="mt-1 text-2xl font-bold text-slate-900">{{ earnings.completed_deliveries if earnings else 0 }}</p>
+    <p class="mt-1 text-xs text-slate-500">delivery fees {{ ui.egp(earnings.total_delivery_fees if earnings else 0) }}</p>
+  </div>
+  <div class="{{ ui.card }}">
+    <p class="text-sm text-slate-500">Average delivery time</p>
+    <p class="mt-1 text-2xl font-bold text-slate-900">{{ avg_minutes ~ " min" if avg_minutes is not none else "No deliveries yet" }}</p>
+    <p class="mt-1 text-xs text-slate-500">from pickup to delivery</p>
+  </div>
+  <div class="{{ ui.card }}">
+    <p class="text-sm text-slate-500">Customer rating</p>
+    {% if rating and rating.ratings_count %}
+      <p class="mt-1 text-2xl font-bold text-slate-900">{{ rating.avg_rating }} <span class="text-base font-medium text-slate-500">/ 5</span></p>
+      <p class="mt-1 text-xs text-slate-500">from {{ rating.ratings_count }} rating{{ "s" if rating.ratings_count != 1 }} (all time)</p>
+    {% else %}
+      <p class="mt-1 text-lg font-bold text-slate-900">No ratings yet</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if stars %}
+  <div class="mt-6 {{ ui.card }}">
+    <h2 class="text-base font-semibold text-slate-900">Ratings by stars <span class="text-xs font-normal text-slate-500">(all time)</span></h2>
+    <div class="mt-4 space-y-2">{{ ui.stars(stars) }}</div>
+  </div>
+{% endif %}
+
+<div class="mt-6 {{ ui.card }}">
+  <h2 class="text-base font-semibold text-slate-900">Delivery history</h2>
+  {% if history %}
+    <div class="mt-4 overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="text-xs uppercase text-slate-500">
+          <tr><th class="py-2 pr-4">Order</th><th class="py-2 pr-4">Business</th><th class="py-2 pr-4">Status</th>
+              <th class="py-2 pr-4">Assigned</th><th class="py-2 pr-4">Picked up</th><th class="py-2 pr-4">Delivered</th><th class="py-2">Minutes</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for h in history %}
+            <tr>
+              <td class="py-2 pr-4">#{{ h.order_id }}</td>
+              <td class="py-2 pr-4">{{ h.business_name }}</td>
+              <td class="py-2 pr-4">{{ ui.badge(h.status) }}</td>
+              <td class="py-2 pr-4">{{ h.assigned_at.strftime("%d %b %H:%M") if h.assigned_at else "-" }}</td>
+              <td class="py-2 pr-4">{{ h.picked_up_at.strftime("%d %b %H:%M") if h.picked_up_at else "-" }}</td>
+              <td class="py-2 pr-4">{{ h.delivered_at.strftime("%d %b %H:%M") if h.delivered_at else "-" }}</td>
+              <td class="py-2">{{ h.tracking_time if h.tracking_time is not none else "-" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="mt-4 text-sm text-slate-600">No delivered or cancelled deliveries between {{ start.strftime("%d %b %Y") }} and {{ end.strftime("%d %b %Y") }}. Try a wider date range.</p>
+  {% endif %}
+</div>
+{% endblock %}
