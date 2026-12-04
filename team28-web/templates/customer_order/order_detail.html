@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% import "customer_cart/_macros.html" as ui %}
+{% import "customer_orders/_macros.html" as co %}
+{% block title %}Order #{{ order.order_id }} · LocalDeliver{% endblock %}
+{% block content %}
+{{ co.menu(tab, cart_units) }}
+
+<p class="mb-4 text-sm"><a href="/customer/browse/orders" class="font-medium text-indigo-600 hover:text-indigo-800">&larr; Back to my orders</a></p>
+
+{# Order Overview + Whole-Order ETA Answer #}
+<section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Order #{{ order.order_id }}</h1>
+        {{ co.status_badge(order.status) }}
+        {% if eta_summary.state == "active" and eta_summary.is_late %}
+          <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+            {{ ui.icon("warning", "w-3.5 h-3.5") }} Running late
+          </span>
+        {% endif %}
+      </div>
+      <p class="mt-1 text-sm text-slate-500">
+        Placed {{ order.order_date.strftime("%d %b %Y at %H:%M") }} &middot; Delivery zone: <strong>{{ order.zone_name }}</strong>
+      </p>
+    </div>
+
+    {% if cancel_preview and cancel_preview.can_cancel %}
+      {% if cancel_preview.goes_to_wallet %}
+        {% set cancel_msg = "Cancelling Order #" ~ order.order_id ~ " cannot be undone. All unpicked parts will be cancelled and " ~ ui.egp(cancel_preview.refund_amount) ~ " will be refunded to your wallet." %}
+      {% else %}
+        {% set cancel_msg = "Cancelling Order #" ~ order.order_id ~ " cannot be undone. All unpicked parts will be cancelled. Because you paid with Cash, no wallet refund applies." %}
+      {% endif %}
+      {% if cancel_preview.restores_voucher %}
+        {% set cancel_msg = cancel_msg ~ " Your voucher will be restored." %}
+      {% endif %}
+      <form method="post" action="/customer/browse/orders/{{ order.order_id }}/cancel"
+            onsubmit="return confirmAction(event, 'Cancel Order #{{ order.order_id }}?', '{{ cancel_msg|replace("'", "\\'")|e }}')">
+        <input type="hidden" name="next_url" value="/customer/browse/orders/{{ order.order_id }}" />
+        <button type="submit" class="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">
+          Cancel order{% if cancel_preview.goes_to_wallet %} (refund {{ ui.egp(cancel_preview.refund_amount) }}){% endif %}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  {# Headline Answer: Where is my order now & when will it arrive? #}
+  <div class="mt-5 rounded-xl border p-4
+              {% if eta_summary.state == 'delivered' %}border-emerald-200 bg-emerald-50/70
+              {% elif eta_summary.state == 'cancelled' %}border-red-200 bg-red-50/70
+              {% elif eta_summary.is_late %}border-amber-200 bg-amber-50/70
+              {% else %}border-indigo-200 bg-indigo-50/70{% endif %}">
+    <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Estimated arrival (whole order)</p>
+    {% if eta_summary.state == "delivered" %}
+      <p class="mt-1 text-lg font-bold text-emerald-800">
+        {% if eta_summary.eta %}Delivered on {{ eta_summary.eta.strftime("%d %b %Y at %H:%M") }}{% else %}Delivered{% endif %}
+      </p>
+    {% elif eta_summary.state == "cancelled" %}
+      <p class="mt-1 text-lg font-bold text-red-800">This order was cancelled</p>
+    {% elif eta_summary.any_minute and not eta_summary.eta %}
+      <p class="mt-1 text-lg font-bold text-amber-900">Running late &middot; Expected any minute now</p>
+    {% elif eta_summary.eta %}
+      <p class="mt-1 text-lg font-bold {{ 'text-amber-900' if eta_summary.is_late else 'text-indigo-900' }}">
+        {% if eta_summary.is_late %}Updated arrival:{% else %}Expected by:{% endif %}
+        {{ eta_summary.eta.strftime("%d %b %Y at %H:%M") }}
+      </p>
+    {% else %}
+      <p class="mt-1 text-lg font-bold text-slate-800">Tracking in progress</p>
+    {% endif %}
+    <p class="mt-1 text-xs text-slate-600">
+      How this is calculated: parts waiting for pickup use the business's expected delivery time from order placement (or now + zone ride time if overdue), while picked-up parts use {{ order.zone_name }}'s real average delivery ride time from pickup to door (falling back to the business's expected time if the zone has no completed deliveries yet). The order's estimate is the latest active part.
+    </p>
+  </div>
+
+  {# Totals & Reorder #}
+  <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div class="rounded-xl bg-slate-50 p-3.5">
+      <p class="text-xs font-medium text-slate-500">Total paid</p>
+      <p class="mt-1 text-base font-bold text-slate-900">{{ ui.egp(order.total_amount) }}</p>
+    </div>
+    <div class="rounded-xl bg-slate-50 p-3.5">
+      <p class="text-xs font-medium text-slate-500">Payment method</p>
+      <p class="mt-1 text-base font-bold text-slate-900">{{ order.payment_method or "—" }}</p>
+    </div>
+    <div class="rounded-xl bg-slate-50 p-3.5">
+      <p class="text-xs font-medium text-slate-500">Voucher discount</p>
+      <p class="mt-1 text-base font-bold text-emerald-700">{{ ui.egp(order.discount_amount) }}</p>
+    </div>
+    <div class="rounded-xl bg-slate-50 p-3.5">
+      <p class="text-xs font-medium text-slate-500">Refunded</p>
+      <p class="mt-1 text-base font-bold {{ 'text-emerald-700' if order.refunded_amount else 'text-slate-400' }}">{{ ui.egp(order.refunded_amount) }}</p>
+    </div>
+  </div>
+
+  {% if addresses %}
+    <form method="post" action="/customer/browse/orders/{{ order.order_id }}/reorder"
+          class="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
+      <input type="hidden" name="next_url" value="/customer/browse/orders/{{ order.order_id }}" />
+      <div class="min-w-0 flex-1 sm:max-w-sm">
+        <label for="reorder-addr" class="block text-xs font-semibold text-slate-600">Reorder items to an address in {{ order.zone_name }}</label>
+        <select id="reorder-addr" name="address_id" required
+                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+          {% for a in addresses %}
+            <option value="{{ a.address_id }}" {% if a.is_active %}selected{% endif %}>
+              {{ a.description }} &middot; {{ a.zone_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+        Reorder to this address
+      </button>
+    </form>
+  {% endif %}
+</section>
+
+{# Parts (SubOrders): Stepper, ETA, Rider, Feedback & Rider Rating #}
+<section class="mt-6 space-y-5">
+  <h2 class="text-lg font-semibold text-slate-900">Order parts ({{ parts|length }})</h2>
+
+  {% for p in parts %}
+    <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <a href="/customer/browse/business/{{ p.business_id }}" class="text-lg font-bold text-slate-900 hover:text-indigo-600">
+              {{ p.business_name }}
+            </a>
+            {{ co.status_badge(p.status) }}
+            {% if p.is_running_late %}
+              <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Running late</span>
+            {% endif %}
+          </div>
+          <p class="mt-1 text-sm text-slate-500">
+            Rider: <strong>{{ p.rider_name or "Not assigned yet" }}</strong>
+            &middot; Business ETA: {{ p.expected_delivery_time }} min
+            {% if p.used_zone_history %}
+              &middot; {{ p.zone_name }} avg ride: {{ "%.0f"|format(p.zone_avg_tracking_time) }} min
+            {% else %}
+              &middot; No zone history yet (using business ETA)
+            {% endif %}
+          </p>
+        </div>
+
+        <div class="text-left sm:text-right">
+          <p class="font-bold text-slate-900">{{ ui.egp(p.total_price + p.delivery_fee) }}</p>
+          <p class="text-xs text-slate-500">Items {{ ui.egp(p.total_price) }} + Delivery {{ ui.egp(p.delivery_fee) }}</p>
+        </div>
+      </div>
+
+      {# Progress Stepper #}
+      {% if p.status == "Cancelled" %}
+        <div class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          This part was cancelled.
+        </div>
+      {% else %}
+        {% set steps = ["Placed", "Assigned", "Picked Up", "Delivered"] %}
+        {% set step_idx = {"Placed": 0, "Assigned": 1, "Picked Up": 2, "Delivered": 3}.get(p.status, 0) %}
+        <ol class="mt-5 grid grid-cols-4 gap-2">
+          {% for s in steps %}
+            {% set i = loop.index0 %}
+            <li class="flex flex-col">
+              <div class="h-2 rounded-full {{ 'bg-emerald-500' if p.status == 'Delivered' else ('bg-indigo-600' if i <= step_idx else 'bg-slate-200') }}"></div>
+              <span class="mt-1.5 text-xs font-semibold {{ 'text-slate-900' if i <= step_idx else 'text-slate-400' }}">{{ s }}</span>
+            </li>
+          {% endfor %}
+        </ol>
+
+        {# Timestamps & Part Estimate #}
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+          <div class="flex flex-wrap gap-x-4 gap-y-1">
+            {% if p.assigned_at %}<span>Assigned: {{ p.assigned_at.strftime("%d %b, %H:%M") }}</span>{% endif %}
+            {% if p.picked_up_at %}<span>Picked up: {{ p.picked_up_at.strftime("%d %b, %H:%M") }}</span>{% endif %}
+            {% if p.delivered_at %}<span>Delivered: {{ p.delivered_at.strftime("%d %b, %H:%M") }}</span>{% endif %}
+          </div>
+
+          <div class="font-semibold">
+            {% if p.status == "Delivered" %}
+              <span class="text-emerald-700">Arrived {{ p.delivered_at.strftime("%d %b %Y, %H:%M") if p.delivered_at else "" }}</span>
+            {% elif p.status == "Picked Up" and p.is_running_late %}
+              <span class="text-amber-800">Picked up &amp; running late &middot; Expected any minute now</span>
+            {% elif p.estimated_arrival %}
+              <span class="{{ 'text-amber-800' if p.is_running_late else 'text-indigo-700' }}">
+                {% if p.is_running_late %}Re-estimated arrival:{% else %}Estimated arrival:{% endif %}
+                {{ p.estimated_arrival.strftime("%d %b %Y, %H:%M") }}
+              </span>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+
+      {# 3.6.e Business Feedback & Rider Rating (only when Delivered) #}
+      {% if p.status == "Delivered" %}
+        <div class="mt-5 grid grid-cols-1 gap-5 border-t border-slate-100 pt-5 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 p-4">
+            <h3 class="text-sm font-bold text-slate-900">Feedback for {{ p.business_name }}</h3>
+            {% if p.has_feedback %}
+              <p class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                {{ ui.icon("check", "w-4 h-4") }} Feedback submitted. Thank you!
+              </p>
+            {% else %}
+              {% set is_this_form = feedback_form and feedback_form.suborder_id == p.suborder_id %}
+              <form method="post" action="/customer/browse/orders/{{ order.order_id }}/suborders/{{ p.suborder_id }}/feedback" class="mt-3 space-y-3">
+                <div>
+                  <label for="fb-rating-{{ p.suborder_id }}" class="block text-xs font-semibold text-slate-700">Rating (1 to 5) *</label>
+                  <select id="fb-rating-{{ p.suborder_id }}" name="rating" required
+                          class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                    <option value="">Choose stars...</option>
+                    {% for r in [5, 4, 3, 2, 1] %}
+                      <option value="{{ r }}" {% if is_this_form and feedback_form.rating == (r|string) %}selected{% endif %}>
+                        {{ r }} star{{ "s" if r != 1 }}
+                      </option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div>
+                  <label for="fb-head-{{ p.suborder_id }}" class="block text-xs font-semibold text-slate-700">Headline *</label>
+                  <input id="fb-head-{{ p.suborder_id }}" name="headline" type="text" maxlength="100" required
+                         value="{{ feedback_form.headline if is_this_form else '' }}"
+                         placeholder="e.g. Fresh and arrived hot"
+                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+                </div>
+                <div>
+                  <label for="fb-desc-{{ p.suborder_id }}" class="block text-xs font-semibold text-slate-700">Details (optional)</label>
+                  <textarea id="fb-desc-{{ p.suborder_id }}" name="description" rows="2" maxlength="500"
+                            placeholder="Share what you liked or what could improve..."
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">{{ feedback_form.description if is_this_form else '' }}</textarea>
+                </div>
+                <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                  Submit feedback
+                </button>
+              </form>
+            {% endif %}
+          </div>
+
+          <div class="rounded-xl border border-slate-200 p-4">
+            <h3 class="text-sm font-bold text-slate-900">Rate rider ({{ p.rider_name or "Rider" }})</h3>
+            {% if p.rider_rating is not none %}
+              <p class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                {{ ui.icon("check", "w-4 h-4") }} Rated {{ p.rider_rating }} / 5 stars. Thank you!
+              </p>
+            {% else %}
+              <form method="post" action="/customer/browse/orders/{{ order.order_id }}/suborders/{{ p.suborder_id }}/rate-rider" class="mt-3 space-y-3">
+                <div>
+                  <label for="rr-{{ p.suborder_id }}" class="block text-xs font-semibold text-slate-700">Rider rating (1 to 5) *</label>
+                  <select id="rr-{{ p.suborder_id }}" name="rider_rating" required
+                          class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                    <option value="">Choose stars...</option>
+                    {% for r in [5, 4, 3, 2, 1] %}
+                      <option value="{{ r }}">{{ r }} star{{ "s" if r != 1 }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                  Submit rider rating
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </article>
+  {% endfor %}
+</section>
+{% endblock %}

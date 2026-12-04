@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% import "customer_cart/_macros.html" as ui %}
+{% import "customer_orders/_macros.html" as co %}
+{% block title %}Find a business · LocalDeliver{% endblock %}
+{% block content %}
+{{ co.menu(tab, cart_units) }}
+{{ ui.heading("Find a business", "Search by name or browse by product category.") }}
+
+{% set here = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
+
+{% if has_address %}
+  <p class="mb-5 flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+    {{ ui.icon("pin", "w-4 h-4") }} Showing businesses for
+    <strong class="font-medium text-slate-700">{{ profile.active_address }}</strong> &middot; {{ profile.active_zone }}
+    <a href="/customer/addresses" class="ml-1 font-medium text-indigo-600 hover:text-indigo-800">Change address</a>
+  </p>
+{% else %}
+  <div class="mb-6 rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+    <span class="mx-auto inline-flex rounded-full bg-amber-50 p-3 text-amber-600">{{ ui.icon("pin", "w-6 h-6") }}</span>
+    <p class="mt-3 text-lg font-semibold text-slate-900">Add an address first</p>
+    <p class="mt-1 text-sm text-slate-500">We show the businesses that deliver to your active address.</p>
+    <a href="/customer/addresses" class="mt-5 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Add an address</a>
+  </div>
+{% endif %}
+
+{% if has_address %}
+  {# Search by name #}
+  <form method="get" action="/customer/browse" class="mb-6 flex flex-wrap gap-2" role="search">
+    <label for="q" class="sr-only">Business name</label>
+    <input id="q" name="q" type="search" maxlength="100" required value="{{ keyword }}"
+           placeholder="Search businesses by name, e.g. pizza or pharmacy"
+           class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+    <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">
+      {{ ui.icon("search", "w-4 h-4") }} Search
+    </button>
+    {% if keyword or selected_category %}
+      <a href="/customer/browse" class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Clear</a>
+    {% endif %}
+  </form>
+
+  {# Browse by category #}
+  <section class="mb-8" aria-labelledby="categories-heading">
+    <h2 id="categories-heading" class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Or browse by category</h2>
+    {% if categories %}
+      <div class="flex flex-wrap gap-2">
+        {% for c in categories %}
+          <a href="/customer/browse?category={{ c.category|urlencode }}"
+             class="rounded-full border px-4 py-1.5 text-sm font-medium transition
+                    {% if selected_category == c.category %}border-indigo-600 bg-indigo-600 text-white{% else %}border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-700{% endif %}"
+             {% if selected_category == c.category %}aria-current="true"{% endif %}>
+            {{ c.category }}
+            <span class="ml-1 text-xs {% if selected_category == c.category %}text-indigo-100{% else %}text-slate-400{% endif %}">{{ c.business_count }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-sm text-slate-500">No products are for sale yet. Check back soon.</p>
+    {% endif %}
+  </section>
+
+  {# Results: search, category, or default active-zone list #}
+  {% if mode == "search" %}
+    <h2 class="mb-3 text-lg font-semibold text-slate-900">
+      {{ results|length }} business{{ "es" if results|length != 1 }} for “{{ keyword }}” in {{ profile.active_zone }}
+    </h2>
+    {% if results %}
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {% for b in results %}{{ co.business_card(b, b.business_id in fav_biz_ids, here) }}{% endfor %}
+      </div>
+    {% else %}
+      <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+        <p class="text-lg font-semibold text-slate-900">No business matches “{{ keyword }}”</p>
+        <p class="mt-1 text-sm text-slate-500">Try a shorter word, or pick a category above to see what's for sale.</p>
+      </div>
+    {% endif %}
+  {% elif mode == "category" %}
+    <h2 class="mb-1 text-lg font-semibold text-slate-900">Businesses selling {{ selected_category }}</h2>
+    <p class="mb-3 text-sm text-slate-500">Businesses in {{ profile.active_zone }} come first. The others don't deliver to your active address.</p>
+    {% if results %}
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {% for b in results %}{{ co.business_card(b, b.business_id in fav_biz_ids, here) }}{% endfor %}
+      </div>
+    {% else %}
+      <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+        <p class="text-lg font-semibold text-slate-900">No business sells {{ selected_category }} right now</p>
+        <p class="mt-1 text-sm text-slate-500">Pick another category above.</p>
+      </div>
+    {% endif %}
+  {% elif mode == "zone" %}
+    <h2 class="mb-3 text-lg font-semibold text-slate-900">
+      Active businesses in {{ profile.active_zone }} ({{ results|length }})
+    </h2>
+    {% if results %}
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {% for b in results %}{{ co.business_card(b, b.business_id in fav_biz_ids, here) }}{% endfor %}
+      </div>
+    {% else %}
+      <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+        <p class="text-lg font-semibold text-slate-900">No active businesses in {{ profile.active_zone }} yet</p>
+        <p class="mt-1 text-sm text-slate-500">Pick a category above to see businesses in nearby zones, or change your active address.</p>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endif %}
+{% endblock %}

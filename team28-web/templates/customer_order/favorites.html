@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% import "customer_cart/_macros.html" as ui %}
+{% import "customer_orders/_macros.html" as co %}
+{% block title %}Favorites · LocalDeliver{% endblock %}
+{% block content %}
+{{ co.menu(tab, cart_units) }}
+{{ ui.heading("Favorites", "Your favorite products and businesses, and products picked for you.") }}
+
+{% set here = "/customer/browse/favorites" %}
+
+{# ---- Favorite products ---- #}
+<section class="mb-10" aria-labelledby="fav-products">
+  <h2 id="fav-products" class="mb-3 text-lg font-semibold text-slate-900">Favorite products ({{ favorite_products|length }})</h2>
+  {% if favorite_products %}
+    <ul class="space-y-3">
+      {% for p in favorite_products %}
+        <li class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm {% if not p.is_orderable %}opacity-80{% endif %}">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold text-slate-900">{{ p.product_name }}</p>
+              <p class="mt-1 text-sm text-slate-500">
+                {% if p.is_orderable %}<a href="/customer/browse/business/{{ p.business_id }}" class="font-medium text-indigo-600 hover:text-indigo-800">{{ p.business_name }}</a>{% else %}{{ p.business_name }}{% endif %}
+                &middot; {{ p.category }} &middot; {{ p.business_zone }}
+              </p>
+            </div>
+            <div class="flex items-start gap-2">
+              {{ co.favorite_button("Product", p.product_id, true, p.product_name, here) }}
+              <div class="pt-1 text-right">
+                <p class="text-lg font-bold text-slate-900">{{ ui.egp(p.final_price) }}</p>
+                {% if p.discount_amount and p.discount_amount > 0 %}
+                  <p class="text-xs text-slate-400 line-through">{{ ui.egp(p.price) }}</p>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% if p.is_orderable %}
+            <div class="mt-4 border-t border-slate-100 pt-4">
+              {% if not p.delivers_here %}
+                <p class="mb-2 text-xs font-medium text-amber-700">From {{ p.business_zone }} (outside your active address zone).</p>
+              {% endif %}
+              {% with product_id = p.product_id %}{% include "customer_cart/_add_to_cart.html" %}{% endwith %}
+            </div>
+          {% else %}
+            <p class="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Not available right now. It stays in your favorites until it is back.</p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+      <span class="mx-auto inline-flex rounded-full bg-rose-50 p-3 text-rose-500">{{ ui.icon("heart", "w-6 h-6") }}</span>
+      <p class="mt-3 text-lg font-semibold text-slate-900">No favorite products yet</p>
+      <p class="mt-1 text-sm text-slate-500">Tap the heart next to a product on a business page to keep it here.</p>
+      <a href="/customer/browse" class="mt-5 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Find a business</a>
+    </div>
+  {% endif %}
+</section>
+
+{# ---- Favorite businesses ---- #}
+<section class="mb-10" aria-labelledby="fav-businesses">
+  <h2 id="fav-businesses" class="mb-3 text-lg font-semibold text-slate-900">Favorite businesses ({{ favorite_businesses|length }})</h2>
+  {% if favorite_businesses or inactive_businesses %}
+    {% if favorite_businesses %}
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {% for b in favorite_businesses %}
+          {{ co.business_card(b, true, here) }}
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if inactive_businesses %}
+      <h3 class="mt-6 mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Not taking orders right now</h3>
+      <ul class="space-y-2">
+        {% for b in inactive_businesses %}
+          <li class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div>
+              <p class="font-medium text-slate-700">{{ b.business_name }}</p>
+              <p class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span>{{ b.zone_name }}</span>
+                {{ co.status_badge(b.status) }}
+                <span>It shows up with your open favorites again once it is active.</span>
+              </p>
+            </div>
+            {{ co.favorite_button("Business", b.business_id, true, b.business_name, here) }}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% else %}
+    <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+      <p class="text-lg font-semibold text-slate-900">No favorite businesses yet</p>
+      <p class="mt-1 text-sm text-slate-500">Tap the heart on a business page to keep it here.</p>
+    </div>
+  {% endif %}
+</section>
+
+{# ---- Recommended for you ---- #}
+<section aria-labelledby="recommended">
+  <div class="mb-3 flex items-center gap-2.5">
+    <span class="rounded-xl bg-amber-50 p-2 text-amber-600">{{ co.extra_icon("sparkles") }}</span>
+    <div>
+      <h2 id="recommended" class="text-lg font-semibold text-slate-900">Recommended for you</h2>
+      <p class="text-sm text-slate-500">Products you haven't ordered yet, from the categories you order most, at businesses that deliver to your active address.</p>
+    </div>
+  </div>
+  {% if recommended %}
+    <ul class="space-y-3">
+      {% for r in recommended %}
+        <li class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold text-slate-900">{{ r.product_name }}</p>
+              <p class="mt-1 text-sm text-slate-500">
+                {% if r.business_id %}<a href="/customer/browse/business/{{ r.business_id }}" class="font-medium text-indigo-600 hover:text-indigo-800">{{ r.business_name }}</a>{% else %}{{ r.business_name }}{% endif %}
+                &middot; {{ r.category }}
+              </p>
+            </div>
+            <div class="flex items-start gap-2">
+              {{ co.favorite_button("Product", r.product_id, r.product_id in favorite_product_ids, r.product_name, here) }}
+              <p class="pt-2 text-lg font-bold text-slate-900">{{ ui.egp(r.final_price) }}</p>
+            </div>
+          </div>
+          <div class="mt-4 border-t border-slate-100 pt-4">
+            {% with product_id = r.product_id %}{% include "customer_cart/_add_to_cart.html" %}{% endwith %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif not has_address %}
+    <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+      <p class="text-lg font-semibold text-slate-900">Add an address to get recommendations</p>
+      <p class="mt-1 text-sm text-slate-500">We only suggest products from businesses that deliver to your active address.</p>
+      <a href="/customer/addresses" class="mt-5 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Add an address</a>
+    </div>
+  {% else %}
+    <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+      <p class="text-lg font-semibold text-slate-900">Nothing to recommend yet</p>
+      <p class="mt-1 text-sm text-slate-500">Place a few orders and we'll suggest new products from the categories you like.</p>
+      <a href="/customer/browse" class="mt-5 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Find a business</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
