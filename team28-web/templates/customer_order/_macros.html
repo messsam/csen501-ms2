@@ -1,0 +1,144 @@
+{# Shared pieces of the 3.6 pages. Import with: {% import "customer_orders/_macros.html" as co %}
+   Icons, money, headings and hours come from section 3.5: {% import "customer_cart/_macros.html" as ui %} #}
+{% import "customer_cart/_macros.html" as ui %}
+
+{# Menu shown at the top of every 3.6 page. `active` is "browse", "favorites" or "orders". #}
+{% macro menu(active, cart_units=0) %}
+{% set items = [
+  ("home", "/customer", "Overview", "home"),
+  ("browse", "/customer/browse", "Find businesses", "search"),
+  ("favorites", "/customer/browse/favorites", "Favorites", "heart"),
+  ("orders", "/customer/browse/orders", "My orders", "truck"),
+  ("cart", "/customer/cart", "Cart", "cart"),
+] %}
+<nav class="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Browse and orders">
+  {% for key, href, label, ico in items %}
+    <a href="{{ href }}"
+       class="flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition
+              {% if active == key %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-600 hover:bg-slate-100 hover:text-slate-900{% endif %}"
+       {% if active == key %}aria-current="page"{% endif %}>
+      {{ ui.icon(ico, "w-4 h-4") }} {{ label }}
+      {% if key == "cart" and cart_units %}
+        <span class="rounded-full px-2 py-0.5 text-xs font-semibold {% if active == key %}bg-white/20 text-white{% else %}bg-indigo-100 text-indigo-700{% endif %}">{{ cart_units }}</span>
+      {% endif %}
+    </a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# Extra icons not in customer_cart/_macros.html. #}
+{% macro extra_icon(name, cls="w-5 h-5") -%}
+{% set paths = {
+  "sparkles": ["M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"],
+  "globe": ["M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"]
+} %}
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="{{ cls }}" aria-hidden="true">
+  {%- for d in paths[name] %}<path stroke-linecap="round" stroke-linejoin="round" d="{{ d }}"/>{% endfor -%}
+</svg>
+{%- endmacro %}
+
+{# Star display of a rating. NULL means nobody rated yet. #}
+{% macro stars(value) -%}
+  {%- if value is none -%}
+    <span class="text-slate-400">No ratings yet</span>
+  {%- else -%}
+    {%- set filled = ((value|float) + 0.5)|int -%}
+    <span class="text-amber-500" aria-hidden="true">{% for i in range(5) %}{{ "★" if i < filled else "☆" }}{% endfor %}</span>
+    <span class="font-semibold text-slate-800">{{ "%.1f"|format(value) }}</span>
+    <span class="sr-only"> out of 5 stars</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{# Consistent status pill across businesses, orders and suborders. #}
+{% macro status_badge(status) -%}
+{% set styles = {
+  "Placed": "bg-sky-100 text-sky-700",
+  "Assigned": "bg-indigo-100 text-indigo-700",
+  "Picked Up": "bg-amber-100 text-amber-800",
+  "In Progress": "bg-amber-100 text-amber-800",
+  "Delivered": "bg-emerald-100 text-emerald-700",
+  "Cancelled": "bg-red-100 text-red-700",
+  "Active": "bg-emerald-100 text-emerald-700",
+  "Pending": "bg-amber-100 text-amber-800",
+  "Suspended": "bg-red-100 text-red-700",
+  "Rejected": "bg-slate-100 text-slate-600"
+} %}
+<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ styles.get(status, 'bg-slate-100 text-slate-700') }}">
+  {{ status }}
+</span>
+{%- endmacro %}
+
+{# Heart button of a business or product. #}
+{% macro favorite_button(item_type, item_id, is_favorite, name, next_url, show_label=false) %}
+<form method="post" action="/customer/browse/favorites/toggle" class="inline-block">
+  <input type="hidden" name="item_type" value="{{ item_type }}" />
+  <input type="hidden" name="item_id" value="{{ item_id }}" />
+  <input type="hidden" name="next_url" value="{{ next_url }}" />
+  {% if show_label %}
+    <button type="submit" aria-pressed="{{ 'true' if is_favorite else 'false' }}"
+            class="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition
+                   {{ 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100' if is_favorite else 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">
+      {{ ui.icon("heart", "w-4 h-4 " ~ ("fill-rose-500 text-rose-500" if is_favorite else "text-rose-500")) }}
+      {{ "Favorited" if is_favorite else "Add to favorites" }}
+    </button>
+  {% else %}
+    <button type="submit" aria-pressed="{{ 'true' if is_favorite else 'false' }}"
+            title="{{ 'Remove from favorites' if is_favorite else 'Add to favorites' }}"
+            aria-label="{{ 'Remove ' ~ name ~ ' from favorites' if is_favorite else 'Add ' ~ name ~ ' to favorites' }}"
+            class="rounded-lg p-2 transition {% if is_favorite %}text-rose-500 hover:bg-rose-50{% else %}text-slate-400 hover:bg-rose-50 hover:text-rose-500{% endif %}">
+      {{ ui.icon("heart", "w-5 h-5 " ~ ("fill-rose-500" if is_favorite else "")) }}
+    </button>
+  {% endif %}
+</form>
+{% endmacro %}
+
+{# One business as a card linking to its page, with optional favorite button. #}
+{% macro business_card(b, is_favorite=None, next_url=None) %}
+<article class="group flex flex-col justify-between rounded-2xl border {{ 'border-slate-200' if b.delivers_here else 'border-amber-200 bg-amber-50/20' }} bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
+  <div>
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <a href="/customer/browse/business/{{ b.business_id }}" class="font-semibold text-slate-900 group-hover:text-indigo-700">
+          {{ b.name }}
+        </a>
+        {% if b.business_type %}
+          <p class="mt-0.5 text-xs font-medium text-slate-500">{{ b.business_type }}</p>
+        {% endif %}
+      </div>
+      <div class="flex shrink-0 items-center gap-1">
+        {% if b.is_open_now %}
+          <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Open now</span>
+        {% else %}
+          <span class="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">Closed now</span>
+        {% endif %}
+        {% if is_favorite is not none and next_url %}
+          {{ favorite_button("Business", b.business_id, is_favorite, b.name, next_url) }}
+        {% endif %}
+      </div>
+    </div>
+
+    <p class="mt-1.5 flex items-center gap-1 text-sm text-slate-500">{{ ui.icon("pin", "w-4 h-4") }} {{ b.zone_name }}</p>
+    <p class="mt-3 text-sm">
+      {{ stars(b.avg_rating) }}
+      {% if b.ratings_count %}<span class="text-xs text-slate-500">({{ b.ratings_count }})</span>{% endif %}
+    </p>
+    <p class="mt-3 flex flex-wrap items-center gap-x-1 text-xs text-slate-500">
+      {{ ui.icon("clock", "w-4 h-4") }} about {{ b.expected_delivery_time }} min
+      {% if b.zone_avg_delivery_time is not none %}&middot; riders in {{ b.zone_name }} average {{ "%.0f"|format(b.zone_avg_delivery_time) }} min{% endif %}
+    </p>
+    {% if b.match_label %}<p class="mt-2 text-xs text-slate-400">{{ b.match_label }}</p>{% endif %}
+    {% if not b.delivers_here %}
+      <p class="mt-3 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">Doesn't deliver to your active address</p>
+    {% endif %}
+  </div>
+
+  <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+    <span class="text-xs font-medium {{ 'text-emerald-700' if b.delivers_here else 'text-amber-700' }}">
+      {{ "Delivers to your address" if b.delivers_here else "Outside your zone" }}
+    </span>
+    <a href="/customer/browse/business/{{ b.business_id }}" class="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800">
+      View menu {{ ui.icon("arrow", "w-4 h-4") }}
+    </a>
+  </div>
+</article>
+{% endmacro %}
