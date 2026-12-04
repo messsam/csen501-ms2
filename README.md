@@ -1,4 +1,4 @@
-# Local Delivery Marketplace: CSEN501 Databases I, Team 28
+# Node, a local delivery marketplace: CSEN501 Databases I, Team 28
 
 Milestone 3 of the GUC Databases I project (Winter 2026): a web application for a local delivery marketplace where admins, partners (businesses), riders and customers work on one SQL Server database. The website is in `team28-web/`, a FastAPI backend with server-rendered Jinja2 pages styled with Tailwind. All the business logic stays in the database: every action on the website calls a Milestone 2 procedure, function or view.
 
@@ -47,15 +47,15 @@ You need SQL Server (LocalDB or Express is enough), the ODBC Driver 17 or 18 for
 
 ### Where each requirement is
 
-Everything is reached from the menu at the top of each page, after signing in on the start page.
+Everything is reached from the menus: the sidebar on a computer, or the bottom bar and its **More** sheet on a phone. The landing page `/` leads to **Sign in** (one page for every role, admins too) and **Sign up**.
 
 | User | Pages |
 |---|---|
-| Everyone | Start page `/`: sign in with an account type, or sign up as a customer, partner or rider (3.4.a, 3.4.e, 3.5.a). |
-| Admin | **Home** (3.2.a, 3.3.a platform health); **Businesses**: awaiting approval and all businesses with filters, suspend and reinstate (3.2.b, 3.2.c); **Customers**: blacklist and vouchers (3.2.e, 3.2.f); **Zones & insights**: zones and fees, compare zones, revenue of a day, riders, market (3.3.b to 3.3.f); **Admins**, Super Admin only (3.2.d). |
+| Everyone | Landing page `/`; **Sign in** `/login`; **Sign up** `/signup`: choose customer, partner or rider, then fill in that form (3.4.a, 3.4.e, 3.5.a). |
+| Admin | **Dashboard** (3.2.a, 3.3.a platform health); **Approvals** and **Businesses**: approve or reject, all businesses with filters, suspend and reinstate (3.2.b, 3.2.c); **Customers** and **Vouchers**: blacklist and vouchers (3.2.e, 3.2.f); **Zones**, **Compare zones**, **Revenue**, **Riders**, **Market** (3.3.b to 3.3.f); **Admins**, Super Admin only (3.2.d); **Password**. |
 | Partner | **My business** (3.4.b), **Products** (3.4.c), **Performance** (3.4.d). |
-| Rider | **Home** with availability (3.4.e), **My deliveries** (3.4.f), **Performance** (3.4.g). |
-| Customer | **Home**, addresses and cards (3.5.a to 3.5.c); **Browse**: search, categories, business pages, favorites and recommendations (3.6.a, 3.6.b); **Cart** and checkout (3.5.d, 3.5.e); **My orders**: tracking with estimated arrival, cancel, reorder, feedback and rider rating (3.6.c to 3.6.e). |
+| Rider | **Home** with availability, also a switch in the sidebar (3.4.e); **My deliveries** (3.4.f); **Earnings** (3.4.g). |
+| Customer | **Home**: businesses that deliver to you, dishes picked for you, deals (3.5.a, 3.6.b); **Search**: search, categories and business pages (3.6.a); **Favorites** (3.6.b); **Cart** and checkout (3.5.d, 3.5.e); **My orders**: tracking with estimated arrival, cancel, reorder, feedback and rider rating (3.6.c to 3.6.e); **Insights**: my spending; **Account**, **Addresses** and **Payment cards** (3.5.a to 3.5.c). |
 
 ## 2. File split (zero merge conflicts)
 

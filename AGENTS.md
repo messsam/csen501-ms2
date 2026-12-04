@@ -44,15 +44,26 @@ team28-web/
                      404/405, 422 from a form, database errors, anything else: never a raw error)
   db.py              get_connection (.env), query_all, query_one, query_scalar, call_proc
   errors.py          DEFAULT_ERROR_MESSAGES, get_error_message(code, custom)
-  auth_utils.py      set_flash/pop_flash, get_current_user, home_url_for, require_role, require_super_admin
-  routes/auth.py     start page (/), /login, /register/{customer,partner,rider}, /logout
+  auth_utils.py      set_flash/pop_flash, get_current_user, home_url_for, require_role (a signed-out
+                     visitor goes to /login and comes back after), require_super_admin
+  shell.py           template globals: shell_context(user) (what the sidebar and top bar show per
+                     role) and business_photo / product_photo / business_kind (which photo fits)
+  routes/auth.py     landing page (/), /login, /signup (choose a type), /signup/{customer,partner,rider},
+                     /logout. One sign-in page for every role; a new account is signed in at once
   routes/<section>.py + templates/<section>/   one pair per spec section (table below)
-  templates/base.html  navbar per role, Log out, flash banner, confirm modal, double-submit guard;
-                       blocks title, head, content and scripts
+  templates/base.html  the app shell per role: sidebar from lg (collapses to icons), top bar, bottom
+                       tab bar and "More" sheet on phones, flash, confirm modal, double-submit guard,
+                       and the shared scripts (scroll reveal, counters, rails); signed-out pages fill
+                       block public. Blocks title, head, content, public and scripts
   templates/_theme.html the design system, included in base.html's <head> (see "UI quality")
+  templates/_icons.html, _art.html, _cards.html   icons and the Node logo (SVG), animated SVG illustrations,
+                       business and dish cards (shared by the landing page and the customer pages)
+  templates/public/landing.html, templates/auth/   the landing page; sign-in and sign-up pages
   templates/error.html the friendly error page main.py's handlers show
   static/vendor/     tailwindcss-3.4.17.js and fonts/ (Plus Jakarta Sans, OFL), served locally so
                      pages need no internet
+  static/img/        food, pharmacy and scene photos (Unsplash License, sources in CREDITS.md)
+  static/favicon.svg the tab icon (the logo's compact mark)
 Team_28.sql          our SQL helpers (repo root)
 ```
 
@@ -65,12 +76,12 @@ Team_28.sql          our SQL helpers (repo root)
 | 3.6 Customer browsing, orders and feedback | `routes/customer_orders.py` (`/customer/browse`) | `templates/customer_orders/` | not assigned yet |
 
 - Work only in the route file and template folder of the section you're implementing. Ask if it isn't clear which section that is.
-- **Shared files:** `main.py`, `db.py`, `errors.py`, `auth_utils.py`, `routes/auth.py` and `templates/base.html`. Change them only after the team agrees (Mohamed wrote the starter).
+- **Shared files:** `main.py`, `db.py`, `errors.py`, `auth_utils.py`, `shell.py`, `routes/auth.py`, `templates/base.html`, `templates/_theme.html`, `_icons.html`, `_art.html` and `_cards.html`. Change them only after the team agrees (Mohamed wrote the starter).
 - **`Team_28.sql` is shared too.** Add helpers only in your section's block.
 - **A problem in someone else's file:** report it instead of editing it.
 - **Cross-section links:** a page may link or post to another section's route. Proposed paths, to be agreed with the section owners:
   - **3.5 (built):**
-    - pages: `/customer` (home, which links to the 3.6 pages), `/customer/addresses`, `/customer/cards`, `/customer/cart`, `/customer/checkout`, `/customer/checkout/placed/{order_id}`;
+    - pages: `/customer` (home: businesses that deliver to the active address, dishes picked for you, deals and best sellers, all linking to the 3.6 pages), `/customer/insights` (spending, from `My_Order_History` and `h_OrderSubOrders`), `/customer/account` (profile, wallet, vouchers, addresses and cards), `/customer/addresses`, `/customer/cards`, `/customer/cart`, `/customer/checkout`, `/customer/checkout/placed/{order_id}`;
     - `POST /customer/cart/add` with `product_id`, `quantity`, `notes` and `next_url`. It starts a cart when the active address has none, then sends the user back to `next_url` with a message. The 3.6 business, favorites and recommendation pages post here by including `templates/customer_cart/_add_to_cart.html` with `product_id` set.
   - **3.6 (built):** `/customer/browse` (search and categories), `/customer/browse/business/{business_id}`, `/customer/browse/favorites`, `/customer/browse/orders`, `/customer/browse/orders/{order_id}`.
   - **Redirects:** a successful checkout goes to `/customer/checkout/placed/{order_id}`, which links to that order's 3.6 tracking page. A successful reorder should go to `/customer/cart`.
@@ -100,6 +111,7 @@ Helpers (all built; each section's owner writes theirs; the design is in the spe
 |---|---|---|
 | `h28_OrderDays` | 3.3.d | the days with at least one part that wasn't cancelled, so the revenue page opens on the latest one |
 | `h28_PartnerProfile(partner_id)` | 3.4.a | the partner's name at login, also before they have a business |
+| `h28_BusinessKinds` | 3.5.a | each Active business's cuisine, food category or pharmacy type, so the landing, home and browse cards show a matching photo and label |
 | `h28_ProductInfo(product_id)` | 3.5.d | the product's name and its business's name and zone, for add-to-cart messages |
 | `h28_CartBreakdown(cart_id)` | 3.5.d, 3.5.e | per business: name, zone and whether it delivers to the cart's address, status, hours, open now, units, unavailable items, items subtotal, delivery fee (the zone fee, once per business) |
 | `h28_ProductCategories` | 3.6.a | categories with at least one available product in an Active business |
@@ -117,6 +129,17 @@ Helpers (all built; each section's owner writes theirs; the design is in the spe
   - **What that means for new pages:** keep writing the usual `indigo`/`slate` utility classes and they pick up the theme automatically. Don't hard-code hex colours.
   - **Shared files it touched:** `base.html` (header, footer, flash, confirm dialog), `auth/start.html` (hero and tabs) and `error.html` got restyled markup. No form, field, link, ID or script changed.
   - **How it was checked:** the 148-check click-through and Edge screenshots of every page at 1440 px and 390 px (no sideways scroll, no console errors).
+
+- **The redesign (2026-12-05, branch `redesign`) changed the structure, not the database work.** Routes, database calls, checks and messages are as they were; only `routes/auth.py` (new pages) and `routes/customer_cart.py` (home, insights, account) gained code.
+  - **Brand:** the site is called **Node**. The logo is the `logo()` macro in `_icons.html` (SVG: `size` is a height class, `text=False` gives the compact mark, `dark=True` the white version for dark backgrounds); page titles get " · Node" from `base.html`, so a page's own title block must not add it.
+  - **Public side:** a landing page at `/` (real zones, businesses and ratings from the database), then a sign-in page and a sign-up flow that starts by choosing customer, partner or rider. Admins sign in on the same page.
+  - **App shell:** every role gets its own sidebar (dark for admins) with the current page highlighted, a role card (customer address, partner business status, rider availability switch, admin role and zone), and on phones a bottom tab bar plus a "More" sheet. The in-page tab menus were removed because the sidebar replaced them.
+  - **Motion:** page transitions (cross-document View Transitions, Chromium), scroll reveal (`data-reveal`), number counters (`data-count`), rails with arrow buttons (`data-rail`), animated SVGs. All of it uses the `--ld-ease-*` and `--ld-dur-*` tokens and stops under `prefers-reduced-motion`. Controls ease between states, buttons give a little when pressed, in-page links glide (`scroll-behavior`), `<details>` content eases in, lazy photos fade in, dismissed messages fade out (`ldDismiss`). Typing, error messages and data tables stay still on purpose.
+  - **Principles (after Apple's HIG and Shopify's Polaris), in our own colours:** neutral surfaces and one brand colour (indigo); gold stays decoration; **`tangerine` is the accent for the one special action of a screen** (`bg-tangerine-400 text-indigo-950`: today the landing page's "Start ordering", the cart's "Continue to checkout" and "Place order"), never a status and never two on one screen. Glass (backdrop blur) only on navigation: the landing page's pill, the top bar, the bottom bar.
+  - **Smoothness rules (the hero was laggy before these):** a loop animates only `transform` and `opacity`; soft glows use `.ld-blob` (a radial gradient), never `filter: blur`; nothing with `backdrop-filter` sits on or over something that moves; `base.html` pauses loops that are off-screen. Checked with Chrome traces of each page left idle: the compositor's time per second fell about 3× on the landing page and 2 to 4× on the app pages.
+  - **Photos:** `business_photo()` and `product_photo()` in `shell.py` pick a bundled photo from the name, then the category or kind (`h28_BusinessKinds`). Decoration only: every card still shows the name.
+  - **Gotcha:** `base.html` sets variables at top level (`path`, `shell`, `role`, `groups`, `tabs`, `current`, `dark`, `initials`, `shell_biz_tone`...), and in Jinja they override a page's own top-level `{% set %}` with the same name. Set page variables inside `{% block content %}`, or pick another name.
+  - **How it was checked:** Playwright screenshots of every page at 1440 px and 390 px, 92 page loads across nine seed accounts (no console errors, no HTTP errors, no sideways scroll), and a click-through of reversible actions (rider availability, product visibility, favorites, wrong and blacklisted sign-in).
 
 - **Answer the question first.** Each 3.3, 3.4.d, 3.4.f, 3.4.g, 3.5.e and 3.6.c page leads with the answer (headline numbers, a ranking, a warning, the next action) and a chart where it helps, with the detail rows below.
 - **One colour per status, everywhere:**
@@ -191,11 +214,12 @@ The starter's gaps were closed on 2026-12-04. The fixes are in shared files, so 
 1. **Raw errors:** `main.py` handles 404, 405, 422, database errors and any other exception. Each shows `templates/error.html`, except a 422 from a form, which becomes a message on that form's page.
 2. **Static files:** `main.py` mounts `static/`, and `base.html` has `head` and `scripts` blocks.
 3. **Tailwind** is served from `static/vendor/tailwindcss-3.4.17.js` (the same Play CDN build, now local), so the pages work offline.
-4. **Sign-up:** a failed one shows the start page again on the same tab, with everything typed except the password. A successful one fills in the sign-in form.
+4. **Sign-up:** each account type has its own page (`/signup/{customer,partner,rider}`). A failed one shows the form again with everything typed except the password. A successful one signs the new user in and opens their home page with a welcome message (if that sign-in fails, the sign-in page opens with the username filled in).
 5. **Login** reads the partner's name from `h28_PartnerProfile`.
 6. **Registration form:** the phone is optional (exactly 11 digits when given), every field has its column's `maxlength`, and the date of birth can't be in the future. The server checks the lengths and the phone again before calling, and names the future date of birth when the database refuses it.
 7. **Admin zone:** every admin page reads `h_AdminProfile` and refreshes the session's name, role and zone, so a change by `Assign_Admin_Zone` shows at once.
 8. **`requirements.txt`** pins the whole tested set (Python 3.11 or newer). Keep it pinned: on 2026-12-04 an unpinned install got `opentelemetry-api` 1.46.0, which FastAPI 0.165 can't use, and every page crashed.
+9. **The redesign (branch `redesign`, 2026-12-05)** changed shared files (`main.py`, `auth_utils.py`, `routes/auth.py`, `base.html`, `_theme.html`, the new `shell.py`) and restyled every section's templates (3.4's partner and rider pages most; 3.2's admin home lost the shortcut grid the sidebar now covers). Forms, fields, routes and messages are unchanged, except the sign-up welcome message, which now names the site **Node**. Each section's owner should check their pages before it is merged into `main`.
 
 Settled (2026-12-04): the MS3 `seed_data.sql` on CMS is the same as the MS2 one in `tests/seed_data.sql`, so the seed accounts and IDs above are the ones graders use.
 

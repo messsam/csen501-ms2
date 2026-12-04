@@ -94,6 +94,21 @@ RETURN
 );
 GO
 
+-- 3.5.a customer home (also the landing page and the browse cards): what each Active business
+-- serves, its cuisine type and food category or its pharmacy type, so the page can show a
+-- matching photo and label (allBusinessProfiles only gives Restaurant or Pharmacy)
+CREATE OR ALTER VIEW dbo.h28_BusinessKinds
+AS
+SELECT b.business_id,
+       r.cuisine_type,
+       r.food_category,
+       ph.pharmacy_type
+FROM dbo.Business b
+LEFT JOIN dbo.Restaurant r ON r.business_id = b.business_id
+LEFT JOIN dbo.Pharmacy ph ON ph.business_id = b.business_id
+WHERE b.status = 'Active';
+GO
+
 
 -- =============================================================================================
 -- 3.6 Customer browsing, orders and feedback
