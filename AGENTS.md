@@ -1,7 +1,7 @@
 # CSEN501 Databases I: Milestone 3 (Team 28)
 
 Web application for the local delivery marketplace (admins, partners, riders, customers, zones), built on the course's Milestone 2 database.
-**Deadline: Thursday 03/12/2026, 11:59 PM. No late submissions.**
+**Deadline: Saturday 05/12/2026, 11:59 PM (postponed from Thursday 03/12/2026). No late submissions.**
 
 Stack (decided 2026-11-30): **FastAPI** with server-rendered **Jinja2** pages, **Tailwind** for styling, plain JavaScript where a page needs it, and **SQL Server** through `pyodbc`. Pages are plain HTML forms. There is no SPA framework and no frontend build step.
 
@@ -188,7 +188,7 @@ The starter's gaps were closed on 2026-12-04. The fixes are in shared files, so 
 7. **Admin zone:** every admin page reads `h_AdminProfile` and refreshes the session's name, role and zone, so a change by `Assign_Admin_Zone` shows at once.
 8. **`requirements.txt`** pins the whole tested set (Python 3.11 or newer). Keep it pinned: on 2026-12-04 an unpinned install got `opentelemetry-api` 1.46.0, which FastAPI 0.165 can't use, and every page crashed.
 
-Still open: ask on CMS whether the MS3 `seed_data.sql` on CMS is the same as `tests/seed_data.sql` (the MS2 copy everyone tests with).
+Settled (2026-12-04): the MS3 `seed_data.sql` on CMS is the same as the MS2 one in `tests/seed_data.sql`, so the seed accounts and IDs above are the ones graders use.
 
 ## Team
 
