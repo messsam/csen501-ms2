@@ -1,0 +1,66 @@
+{# Charts and date controls of the 3.3 pages, drawn with plain HTML and Tailwind (no chart library).
+   Import with: {% import "admin_insights/_charts.html" as charts %} #}
+{% import "admin_gov/_ui.html" as ui %}
+
+{# A bar chart with one bar per row, in the order given. The rows come from _bars() in
+   routes/admin_insights.py: label and sub (the row's name), text (the value written at the end of
+   the bar), fraction (0 to 1 of the longest bar), detail (shown on hover and keyboard focus) and
+   highlight (a row the page talks about). One colour for every bar: the label names the row. #}
+{% macro bars(rows, caption, note="", empty="Nothing to show for this period.") %}
+<figure class="min-w-0">
+  <figcaption class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+    <span class="text-sm font-semibold text-slate-900">{{ caption }}</span>
+    {% if note %}<span class="text-xs text-slate-500">{{ note }}</span>{% endif %}
+  </figcaption>
+  {% if rows %}
+    <ol class="mt-3 space-y-1">
+      {% for row in rows %}
+        <li tabindex="0"
+            class="group relative grid grid-cols-1 items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 outline-none hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-indigo-500 sm:grid-cols-[9rem_minmax(0,1fr)]">
+          <span class="min-w-0">
+            <span class="block truncate text-sm {{ 'font-semibold text-slate-900' if row.highlight else 'text-slate-700' }}">{{ row.label }}</span>
+            {% if row.sub %}<span class="block truncate text-xs text-slate-500">{{ row.sub }}</span>{% endif %}
+          </span>
+          <span class="flex min-w-0 items-center">
+            <span class="h-3 flex-none rounded-r bg-indigo-500 transition-colors group-hover:bg-indigo-600 group-focus-visible:bg-indigo-600"
+                  style="width: calc((100% - 7.5rem) * {{ row.fraction }})"></span>
+            <span class="whitespace-nowrap pl-2 text-sm font-medium tabular-nums text-slate-900">{{ row.text }}</span>
+          </span>
+          {% if row.detail %}
+            <span role="tooltip"
+                  class="pointer-events-none absolute bottom-full left-2 z-20 mb-1 hidden w-max max-w-[min(20rem,85vw)] rounded-lg bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-lg group-hover:block group-focus-visible:block">{{ row.detail }}</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="mt-3 rounded-lg bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">{{ empty }}</p>
+  {% endif %}
+</figure>
+{% endmacro %}
+
+{# The date range of a report page, with shortcuts. The end date can't be before the start date:
+   the browser checks that through `min`, and the server checks it again. #}
+{% macro range_form(action, start, end, quick_ranges) %}
+<form method="get" action="{{ action }}" class="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+  <label class="block">
+    <span class="text-sm font-medium text-slate-700">From</span>
+    <input type="date" name="from_date" value="{{ start.isoformat() }}" required class="{{ ui.input }}"
+           onchange="this.form.elements.to_date.min = this.value">
+  </label>
+  <label class="block">
+    <span class="text-sm font-medium text-slate-700">To</span>
+    <input type="date" name="to_date" value="{{ end.isoformat() }}" min="{{ start.isoformat() }}" required class="{{ ui.input }}">
+  </label>
+  <button type="submit" class="{{ ui.btn }}">{{ ui.icon("calendar", "h-4 w-4") }} Show</button>
+  <div class="flex flex-wrap items-center gap-2 text-xs sm:ml-auto">
+    <span class="text-slate-500">Quick ranges:</span>
+    {% for q in quick_ranges %}
+      {% set current = q.start == start and q.end == end %}
+      <a href="{{ action }}?from_date={{ q.start.isoformat() }}&amp;to_date={{ q.end.isoformat() }}"
+         class="rounded-full border px-3 py-1 font-medium transition {{ 'border-indigo-600 bg-indigo-50 text-indigo-700' if current else 'border-slate-200 text-slate-600 hover:bg-slate-50' }}"
+         {% if current %}aria-current="true"{% endif %}>{{ q.label }}</a>
+    {% endfor %}
+  </div>
+</form>
+{% endmacro %}

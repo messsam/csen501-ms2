@@ -77,10 +77,12 @@ def _text(value: str | None) -> str | None:
 
 
 def _to_int(value: str | None) -> int | None:
+    """A whole number that fits the database's INT, or None (a bigger one would overflow there)."""
     try:
-        return int((value or "").strip())
+        number = int((value or "").strip())
     except ValueError:
         return None
+    return number if -2_147_483_648 <= number <= 2_147_483_647 else None
 
 
 def _month_end(value: str | None) -> date | None:

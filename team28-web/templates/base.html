@@ -3,102 +3,246 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}Local Delivery Marketplace{% endblock %}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>{% block title %}Local Delivery Marketplace{% endblock %} · LocalDeliver</title>
+  {# Tailwind's browser build (v3.4.17, MIT), served from our own static folder so the site
+     needs no internet connection and no build step. #}
+  <script src="/static/vendor/tailwindcss-3.4.17.js"></script>
+  {% block head %}{% endblock %}
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+<body class="flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased">
+{#- The menu of each role. Each entry: link, label, and the paths that belong to it.
+    The entry with the longest matching path is marked as the current page. -#}
+{%- set path = request.url.path -%}
+{%- set nav = [] -%}
+{%- if user -%}
+  {%- if user.role == "Admin" -%}
+    {%- set nav = [
+      ("/admin", "Home", ["/admin", "/admin/password"]),
+      ("/admin/approvals", "Businesses", ["/admin/approvals", "/admin/businesses"]),
+      ("/admin/customers", "Customers", ["/admin/customers", "/admin/vouchers"]),
+      ("/admin/insights", "Zones & insights", ["/admin/insights"]),
+    ] + ([("/admin/admins", "Admins", ["/admin/admins"])] if user.admin_role == "Super Admin" else []) -%}
+  {%- elif user.role == "Partner" -%}
+    {%- set nav = [
+      ("/partner", "My business", ["/partner"]),
+      ("/partner/products", "Products", ["/partner/products"]),
+      ("/partner/performance", "Performance", ["/partner/performance"]),
+    ] -%}
+  {%- elif user.role == "Rider" -%}
+    {%- set nav = [
+      ("/rider", "Home", ["/rider"]),
+      ("/rider/deliveries", "My deliveries", ["/rider/deliveries"]),
+      ("/rider/performance", "Performance", ["/rider/performance"]),
+    ] -%}
+  {%- elif user.role == "Customer" -%}
+    {%- set nav = [
+      ("/customer", "Home", ["/customer"]),
+      ("/customer/browse", "Browse", ["/customer/browse"]),
+      ("/customer/browse/orders", "My orders", ["/customer/browse/orders"]),
+      ("/customer/cart", "Cart", ["/customer/cart", "/customer/checkout"]),
+    ] -%}
+  {%- endif -%}
+{%- endif -%}
+{%- set current = namespace(href="", length=0) -%}
+{%- for href, label, paths in nav -%}
+  {%- for p in paths -%}
+    {%- if (path == p or path.startswith(p ~ "/")) and p|length > current.length -%}
+      {%- set current.href = href -%}{%- set current.length = p|length -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endfor %}
 
-  <!-- Shared Top Navbar -->
-  <nav class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-6">
-        <a href="/" class="text-lg font-bold tracking-tight text-indigo-600">LocalDeliver</a>
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow">Skip to the page content</a>
 
-        {% if user %}
-          <div class="hidden md:flex items-center gap-4 text-sm font-medium text-slate-600">
-            {% if user.role == "Admin" %}
-              <a href="/admin" class="hover:text-indigo-600">Dashboard</a>
-              <a href="/admin/insights" class="hover:text-indigo-600">Zones & Insights</a>
-            {% elif user.role == "Partner" %}
-              <a href="/partner" class="hover:text-indigo-600">My Business</a>
-            {% elif user.role == "Rider" %}
-              <a href="/rider" class="hover:text-indigo-600">Deliveries</a>
-            {% elif user.role == "Customer" %}
-              <a href="/customer" class="hover:text-indigo-600">Home & Cart</a>
-              <a href="/customer/browse" class="hover:text-indigo-600">Browse & Orders</a>
-            {% endif %}
-          </div>
+  <!-- Top bar: brand, the role's menu, who is signed in, Log out -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div class="flex min-w-0 items-center gap-6">
+        <a href="/" class="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight text-indigo-600">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/></svg>
+          </span>
+          LocalDeliver
+        </a>
+
+        {% if nav %}
+          <nav class="hidden items-center gap-1 text-sm font-medium md:flex" aria-label="Main menu">
+            {% for href, label, paths in nav %}
+              <a href="{{ href }}"
+                 class="rounded-lg px-3 py-2 transition {{ 'bg-indigo-50 text-indigo-700' if href == current.href else 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
+                 {% if href == current.href %}aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+          </nav>
         {% endif %}
       </div>
 
       {% if user %}
-        <div class="flex items-center gap-4">
-          <div class="text-right text-xs sm:text-sm">
-            <div class="font-semibold text-slate-800">{{ user.name }}</div>
-            <div class="text-slate-500">
-              {{ user.admin_role if user.role == "Admin" else user.role }}
-              {% if user.zone_name %} · {{ user.zone_name }}{% endif %}
+        <div class="flex min-w-0 items-center gap-3">
+          <div class="min-w-0 text-right text-xs sm:text-sm">
+            <div class="truncate font-semibold text-slate-800">{{ user.name }}</div>
+            <div class="truncate text-slate-500">
+              {{ user.admin_role if user.role == "Admin" else user.role }}{% if user.zone_name %} · {{ user.zone_name }}{% endif %}
             </div>
           </div>
-          <form method="post" action="/logout">
-            <button type="submit" class="px-3 py-1.5 text-sm font-medium rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 transition">
+          <form method="post" action="/logout" class="shrink-0">
+            <button type="submit" class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-red-50 hover:text-red-700">
               Log out
             </button>
           </form>
         </div>
       {% endif %}
     </div>
-  </nav>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    {% if nav %}
+      {# The same menu on phones, as a row that scrolls sideways. #}
+      <nav class="flex gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2 text-sm font-medium md:hidden" aria-label="Main menu">
+        {% for href, label, paths in nav %}
+          <a href="{{ href }}"
+             class="shrink-0 rounded-lg px-3 py-1.5 transition {{ 'bg-indigo-50 text-indigo-700' if href == current.href else 'text-slate-600 hover:bg-slate-100' }}"
+             {% if href == current.href %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    {% endif %}
+  </header>
+
+  <!-- Main content -->
+  <main id="main" class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
     {% if flash %}
-      <div class="mb-6 rounded-xl px-4 py-3 text-sm font-medium border
-        {% if flash.category == 'error' %}
-          bg-red-50 text-red-800 border-red-200
-        {% else %}
-          bg-emerald-50 text-emerald-800 border-emerald-200
-        {% endif %}">
-        {{ flash.message }}
+      {% set tone = {
+        "error": ("border-red-200 bg-red-50 text-red-800", "M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"),
+        "warning": ("border-amber-200 bg-amber-50 text-amber-900", "M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"),
+        "info": ("border-sky-200 bg-sky-50 text-sky-900", "M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"),
+        "success": ("border-emerald-200 bg-emerald-50 text-emerald-800", "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"),
+      }.get(flash.category, ("border-emerald-200 bg-emerald-50 text-emerald-800", "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z")) %}
+      <div class="mb-6 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-sm {{ tone[0] }}"
+           role="{{ 'alert' if flash.category == 'error' else 'status' }}">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ tone[1] }}"/></svg>
+        <p class="flex-1 font-medium">{{ flash.message }}</p>
+        <button type="button" onclick="this.parentElement.remove()" class="-m-1 shrink-0 rounded-md p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100" aria-label="Dismiss this message">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
       </div>
     {% endif %}
 
     {% block content %}{% endblock %}
   </main>
 
-  <!-- Reusable Confirmation Modal for Irreversible Actions (3.1.f) -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
-      <h3 id="confirmTitle" class="text-lg font-bold text-slate-900">Confirm Action</h3>
-      <p id="confirmMessage" class="mt-2 text-sm text-slate-600"></p>
-      <div class="mt-6 flex justify-end gap-3">
-        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200">
-          Cancel
+  <footer class="border-t border-slate-200 bg-white">
+    <div class="mx-auto max-w-7xl px-4 py-4 text-xs text-slate-400 sm:px-6 lg:px-8">LocalDeliver · Local Delivery Marketplace · CSEN501 Team 28</div>
+  </footer>
+
+  <!-- Confirmation dialog for actions that can't be undone (3.1.f).
+       Use on a form: onsubmit="return confirmAction(event, 'Title', 'What will happen', 'Button label')".
+       The last argument is optional. -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"
+       role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <div class="flex items-start gap-4">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+        </span>
+        <div class="min-w-0">
+          <h2 id="confirmTitle" class="text-lg font-bold text-slate-900">Are you sure?</h2>
+          <p id="confirmMessage" class="mt-2 whitespace-pre-line text-sm text-slate-600"></p>
+        </div>
+      </div>
+      <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" id="confirmCancelBtn" class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">
+          Go back
         </button>
-        <button type="button" id="confirmProceedBtn" class="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 text-white hover:bg-red-700">
-          Confirm
+        <button type="button" id="confirmProceedBtn" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+          Yes, continue
         </button>
       </div>
     </div>
   </div>
 
   <script>
-    let pendingForm = null;
-    function confirmAction(event, title, message) {
-      event.preventDefault();
-      pendingForm = event.target.closest("form");
-      document.getElementById("confirmTitle").textContent = title;
-      document.getElementById("confirmMessage").textContent = message;
-      document.getElementById("confirmModal").classList.remove("hidden");
-      return false;
-    }
-    function closeConfirmModal() {
-      pendingForm = null;
-      document.getElementById("confirmModal").classList.add("hidden");
-    }
-    document.getElementById("confirmProceedBtn").addEventListener("click", () => {
-      if (pendingForm) pendingForm.submit();
-    });
+    (function () {
+      const modal = document.getElementById("confirmModal");
+      const titleEl = document.getElementById("confirmTitle");
+      const messageEl = document.getElementById("confirmMessage");
+      const proceedBtn = document.getElementById("confirmProceedBtn");
+      const cancelBtn = document.getElementById("confirmCancelBtn");
+      let pendingForm = null;
+      let pendingSubmitter = null;
+      let returnFocus = null;
+
+      const isOpen = () => !modal.classList.contains("hidden");
+
+      function closeConfirmModal() {
+        if (!isOpen()) return;
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        pendingForm = null;
+        pendingSubmitter = null;
+        if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
+      }
+
+      // Stops the submit and asks first. Once the user agrees, the form is sent again with a
+      // flag that lets it through, so the clicked button's own name and value are kept.
+      function confirmAction(event, title, message, proceedLabel) {
+        const form = event.target.closest("form");
+        if (form && form.dataset.confirmed === "1") {
+          delete form.dataset.confirmed;
+          return true;
+        }
+        event.preventDefault();
+        pendingForm = form;
+        pendingSubmitter = event.submitter || null;
+        returnFocus = document.activeElement;
+        titleEl.textContent = title;
+        messageEl.textContent = message;
+        proceedBtn.textContent = proceedLabel || "Yes, continue";
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        cancelBtn.focus();
+        return false;
+      }
+
+      proceedBtn.addEventListener("click", function () {
+        const form = pendingForm;
+        const submitter = pendingSubmitter;
+        if (!form) return;
+        closeConfirmModal();
+        form.dataset.confirmed = "1";
+        if (typeof form.requestSubmit === "function") {
+          form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
+        } else {
+          form.submit();
+        }
+      });
+      cancelBtn.addEventListener("click", closeConfirmModal);
+      modal.addEventListener("click", function (e) { if (e.target === modal) closeConfirmModal(); });
+      document.addEventListener("keydown", function (e) {
+        if (!isOpen()) return;
+        if (e.key === "Escape") { e.preventDefault(); closeConfirmModal(); }
+        if (e.key === "Tab") {  // keep the keyboard inside the dialog
+          e.preventDefault();
+          (document.activeElement === cancelBtn ? proceedBtn : cancelBtn).focus();
+        }
+      });
+
+      // A form is sent once: its button is disabled right after the click, so a double click
+      // can't, for example, add a product to the cart twice.
+      document.addEventListener("submit", function (e) {
+        if (e.defaultPrevented || !e.submitter) return;
+        const button = e.submitter;
+        setTimeout(function () { button.disabled = true; button.dataset.sentOnce = "1"; }, 0);
+      });
+      // Coming back with the browser's Back button shows the page as it was left: enable the buttons again.
+      window.addEventListener("pageshow", function () {
+        document.querySelectorAll("[data-sent-once]").forEach(function (b) {
+          b.disabled = false;
+          delete b.dataset.sentOnce;
+        });
+        closeConfirmModal();
+      });
+
+      window.confirmAction = confirmAction;
+      window.closeConfirmModal = closeConfirmModal;
+    })();
   </script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% import "admin_gov/_ui.html" as ui %}
+{% block title %}Zones{% endblock %}
+{% block content %}
+{{ ui.insights_nav("zones") }}
+{{ ui.heading("Zones", "Every zone the platform delivers in. Each business in an order pays its zone's delivery fee once."
+              ~ (" As a Super Admin you can create zones and change fees." if is_super else "")) }}
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="space-y-4 lg:col-span-2">
+    {% for z in zones %}
+      {% set editing = fee_form.zone_id == z.zone_id %}
+      <article id="zone-{{ z.zone_id }}" class="rounded-2xl border {{ 'border-red-300' if editing else 'border-slate-200' }} bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="min-w-0">
+            <h2 class="flex flex-wrap items-center gap-2 text-base font-semibold text-slate-900">
+              {{ ui.icon("map", "h-5 w-5 text-indigo-500") }} {{ z.zone_name }}
+              {% if user.zone_id == z.zone_id %}<span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">Your zone</span>{% endif %}
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+              {{ z.business_count }} Active business{{ "es" if z.business_count != 1 }}
+              · {% if z.admins %}Zone Admin: {{ z.admins|join(", ") }}{% else %}No Zone Admin yet{% endif %}
+            </p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Delivery fee</p>
+            <p class="text-xl font-bold tabular-nums text-slate-900">{{ ui.egp(z.delivery_fee) }}</p>
+          </div>
+        </div>
+
+        {% if is_super %}
+          <form method="post" action="/admin/insights/zones/fee" class="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
+            <input type="hidden" name="zone_id" value="{{ z.zone_id }}">
+            <label class="block w-44">
+              <span class="text-sm font-medium text-slate-700">New fee (EGP)</span>
+              <input type="number" name="new_fee" min="0" step="0.01" max="99999999.99" required inputmode="decimal"
+                     value="{{ fee_form.new_fee if editing else z.delivery_fee }}" class="{{ ui.input }}"
+                     {% if editing %}autofocus aria-invalid="true"{% endif %}>
+            </label>
+            <button type="submit" class="{{ ui.btn_light }}">{{ ui.icon("pencil", "h-4 w-4") }} Change fee</button>
+            <p class="w-full text-xs text-slate-500">Applies to checkouts from now on. Orders already placed keep the fee they were charged.</p>
+          </form>
+        {% endif %}
+      </article>
+    {% else %}
+      {{ ui.empty("map", "No zones yet",
+                  "Create the first zone so customers, businesses and riders can choose it." if is_super
+                  else "A Super Admin hasn't created any zones yet.") }}
+    {% endfor %}
+  </div>
+
+  <aside class="space-y-6">
+    {% if is_super %}
+      <section class="{{ ui.card }}" aria-labelledby="create-zone-title">
+        <h2 id="create-zone-title" class="flex items-center gap-2 text-base font-semibold text-slate-900">{{ ui.icon("plus", "h-5 w-5 text-indigo-500") }} Create a zone</h2>
+        <form method="post" action="/admin/insights/zones/create" class="mt-4 space-y-4">
+          {{ ui.field("Zone name", "zone_name", form.zone_name, required=True, maxlength=50,
+                      hint="Up to 50 characters, for example Nasr City.") }}
+          {{ ui.field("Delivery fee (EGP)", "delivery_fee", form.delivery_fee, type="number", required=True,
+                      min=0, max="99999999.99", step="0.01", inputmode="decimal",
+                      hint="Charged once for each business in an order. Enter 0 for free delivery.") }}
+          <button type="submit" class="{{ ui.btn }} w-full">{{ ui.icon("plus", "h-4 w-4") }} Create zone</button>
+        </form>
+      </section>
+    {% endif %}
+
+    <section class="{{ ui.card }}" aria-labelledby="questions-title">
+      <h2 id="questions-title" class="text-base font-semibold text-slate-900">Questions about the platform</h2>
+      <ul class="mt-3 space-y-1">
+        {% for href, ico, question, answer in [
+          ("/admin/insights/compare", "chart", "Which zone is strongest, and which needs help?", "Compare the zones for a date range"),
+          ("/admin/insights/revenue", "cash", "Where did a day's money come from?", "Revenue and commission of one day"),
+          ("/admin/insights/riders", "trophy", "Who are the best riders, and who is falling behind?", "Top riders and everyone's ratings"),
+          ("/admin/insights/market", "bag", "What sells most, and which businesses do customers love?", "Best sellers and business ratings"),
+        ] %}
+          <li>
+            <a href="{{ href }}" class="group flex items-start gap-3 rounded-xl p-3 transition hover:bg-slate-50">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">{{ ui.icon(ico, "h-5 w-5") }}</span>
+              <span class="min-w-0">
+                <span class="block text-sm font-medium text-slate-900 group-hover:text-indigo-700">{{ question }}</span>
+                <span class="block text-xs text-slate-500">{{ answer }}</span>
+              </span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}

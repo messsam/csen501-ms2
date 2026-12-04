@@ -1,0 +1,74 @@
+{# 3.3.a The platform dashboard, shown on the admin home page.
+   Context: health = platform_health() from routes/admin_insights.py. #}
+{% import "admin_gov/_ui.html" as ui %}
+{% set s = health.snapshot %}
+<section aria-labelledby="health-title">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="health-title" class="text-lg font-semibold text-slate-900">Is the platform healthy today?</h2>
+    <p class="text-sm text-slate-500">{{ health.today.strftime("%A %d %B %Y") }}</p>
+  </div>
+
+  {% if health.mismatches %}
+    {% set n = health.mismatches|length %}
+    <div role="alert" class="mt-4 rounded-2xl border-2 border-red-300 bg-red-50 p-5">
+      <div class="flex items-start gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">{{ ui.icon("warning", "h-6 w-6") }}</span>
+        <div class="min-w-0 flex-1">
+          <h3 class="text-base font-bold text-red-900">{{ n }} order{{ "s don't" if n != 1 else " doesn't" }} add up</h3>
+          <p class="mt-1 text-sm text-red-800">
+            An order's total should be its parts plus their delivery fees, minus the discount, and its payment
+            should be exactly that total. Check {{ "these orders" if n != 1 else "this order" }} before anything
+            else: a customer may have paid the wrong amount.
+          </p>
+          <div class="mt-3 overflow-x-auto rounded-xl border border-red-200 bg-white">
+            <table class="min-w-full text-sm">
+              <thead class="bg-red-50 text-left text-xs font-semibold uppercase tracking-wide text-red-800">
+                <tr>
+                  <th scope="col" class="px-3 py-2">Order</th>
+                  <th scope="col" class="px-3 py-2 text-right">Should be</th>
+                  <th scope="col" class="px-3 py-2 text-right">Order total</th>
+                  <th scope="col" class="px-3 py-2 text-right">Payment</th>
+                  <th scope="col" class="px-3 py-2">What's wrong</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-red-100">
+                {% for m in health.mismatches %}
+                  <tr>
+                    <th scope="row" class="whitespace-nowrap px-3 py-2 text-left font-semibold text-slate-900">Order #{{ m.order_id }}</th>
+                    <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">{{ ui.egp(m.expected_total) }}</td>
+                    <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">{{ ui.egp(m.order_total) }}</td>
+                    <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">{{ ui.egp(m.payment_amount) if m.payment_amount is not none else "Missing" }}</td>
+                    <td class="px-3 py-2 text-red-800">{{ m.problems|join(" ") }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="mt-4 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" role="status">
+      <span class="text-emerald-600">{{ ui.icon("check", "h-6 w-6") }}</span>
+      <p class="text-sm text-emerald-900">
+        <span class="font-semibold">All order totals match.</span>
+        Every order's total equals its parts plus delivery fees minus the discount, and every order has a payment of exactly that amount.
+      </p>
+    </div>
+  {% endif %}
+
+  <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    {{ ui.stat("Active businesses", s.active_businesses, "taking orders on the platform", "store") }}
+    {{ ui.stat("Available riders", s.available_riders,
+               "No rider can take new orders" if not s.available_riders else "ready for new deliveries",
+               "truck", "warn" if not s.available_riders else "plain") }}
+    {{ ui.stat("Orders today", s.orders_today,
+               "No orders yet today" if not s.orders_today else "placed since midnight", "bag") }}
+    {{ ui.stat("Average delivery today",
+               ("%.1f min"|format(s.avg_delivery_time_today|float)) if s.avg_delivery_time_today is not none else "None yet",
+               "from pickup to the customer's door" if s.avg_delivery_time_today is not none else "No delivery has finished today",
+               "clock") }}
+    {{ ui.stat("Low ratings today", s.low_ratings_today, "ratings of 2 stars or less",
+               "star", "warn" if s.low_ratings_today else "good") }}
+  </div>
+</section>

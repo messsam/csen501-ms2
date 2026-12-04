@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% import "admin_gov/_ui.html" as ui %}
+{% block title %}All businesses{% endblock %}
+{% block content %}
+{{ ui.business_nav("businesses", pending_count) }}
+{{ ui.heading("All businesses",
+              "Every business on the platform with its status. Suspend an Active business when something is wrong"
+              ~ ("; reinstate a Suspended one once it is fixed." if is_super else ". A Super Admin can reinstate a Suspended one.")) }}
+
+{# Filters: status (with counts for the chosen type) and type. #}
+{% set dots = {"Pending": "bg-amber-400", "Active": "bg-emerald-500", "Suspended": "bg-red-500", "Rejected": "bg-slate-400"} %}
+<div class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+  <nav class="flex flex-wrap gap-2" aria-label="Filter by status">
+    {% for f in status_links %}
+      <a href="{{ f.url }}"
+         class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition
+                {{ 'border-slate-900 bg-slate-900 text-white' if status == f.key else 'border-slate-200 text-slate-700 hover:bg-slate-50' }}"
+         {% if status == f.key %}aria-current="true"{% endif %}>
+        {% if f.key %}<span class="h-2 w-2 rounded-full {{ dots[f.key] }}" aria-hidden="true"></span>{% endif %}
+        {{ f.label }} <span class="tabular-nums {{ 'text-white/70' if status == f.key else 'text-slate-400' }}">{{ f.count }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+  <nav class="flex flex-wrap items-center gap-2 text-sm" aria-label="Filter by type">
+    <span class="text-slate-500">Type:</span>
+    {% for f in type_links %}
+      <a href="{{ f.url }}"
+         class="rounded-full border px-3 py-1.5 font-medium transition {{ 'border-indigo-600 bg-indigo-50 text-indigo-700' if business_type == f.key else 'border-slate-200 text-slate-700 hover:bg-slate-50' }}"
+         {% if business_type == f.key %}aria-current="true"{% endif %}>{{ f.label }}</a>
+    {% endfor %}
+  </nav>
+</div>
+
+<p class="mt-4 text-sm text-slate-500">Showing {{ summary }}.</p>
+
+{% if rows %}
+  <ul class="mt-3 space-y-3">
+    {% for b in rows %}
+      {% set open_suspend = suspend_form.business_id == b.business_id %}
+      <li id="business-{{ b.business_id }}" class="rounded-2xl border {{ 'border-red-300' if open_suspend else 'border-slate-200' }} bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-semibold text-slate-900">{{ b.business_name }}</h2>
+              {{ ui.badge(b.status) }}
+            </div>
+            <p class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+              {{ ui.tag(b.business_type) }} {{ ui.tag(b.zone_name) }}
+              <span class="inline-flex items-center gap-1">{{ ui.icon("user", "h-4 w-4") }} {{ b.partner_name }}</span>
+              <span class="inline-flex items-center gap-1">{{ ui.icon("clock", "h-4 w-4") }}
+                {% if b.opening_hour == b.closing_hour %}Open 24 hours{% else %}{{ b.opening_hour.strftime("%H:%M") }} to {{ b.closing_hour.strftime("%H:%M") }}{% endif %}
+              </span>
+            </p>
+            {% if b.status == "Suspended" %}
+              <p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800"><span class="font-semibold">Suspended because:</span> {{ b.reason or "no reason was given." }}</p>
+            {% endif %}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            {% if b.status == "Active" %}
+              {% if b.can_manage %}
+                <button type="button" class="{{ ui.btn_danger_light }}" onclick="toggleSuspend({{ b.business_id }})"
+                        aria-controls="suspend-{{ b.business_id }}" aria-expanded="{{ 'true' if open_suspend else 'false' }}">
+                  {{ ui.icon("ban", "h-4 w-4") }} Suspend
+                </button>
+              {% else %}
+                <span class="text-xs text-slate-500">Outside your zone</span>
+              {% endif %}
+            {% elif b.status == "Suspended" and is_super %}
+              <form method="post" action="/admin/businesses/reinstate">
+                <input type="hidden" name="business_id" value="{{ b.business_id }}">
+                <input type="hidden" name="next_url" value="{{ here }}">
+                <button type="submit" class="{{ ui.btn }}">{{ ui.icon("undo", "h-4 w-4") }} Reinstate</button>
+              </form>
+            {% elif b.status == "Pending" %}
+              <a href="/admin/approvals" class="{{ ui.btn_light }}">Review {{ ui.icon("arrow", "h-4 w-4") }}</a>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if b.status == "Active" and b.can_manage %}
+          <form id="suspend-{{ b.business_id }}" method="post" action="/admin/businesses/suspend"
+                class="{{ '' if open_suspend else 'hidden' }} mt-4 border-t border-slate-100 pt-4"
+                onsubmit='return confirmAction(event, {{ ("Suspend " ~ b.business_name ~ "?")|tojson }}, {{ ("All of its products will be hidden from customers. Its order parts that haven't been picked up yet will be cancelled, and card and wallet payments for them refunded to the customers' wallets. " ~ ("You can reinstate it later, but its products stay hidden until its partner turns them back on." if is_super else "Only a Super Admin can reinstate it."))|tojson }}, "Suspend business")'>
+            <input type="hidden" name="business_id" value="{{ b.business_id }}">
+            <input type="hidden" name="next_url" value="{{ here }}">
+            <label class="block">
+              <span class="text-sm font-medium text-slate-700">Why are you suspending {{ b.business_name }}? <span class="text-red-600" aria-hidden="true">*</span></span>
+              <textarea name="reason" rows="2" maxlength="255" required class="{{ ui.input }}" {% if open_suspend %}autofocus{% endif %}>{{ suspend_form.reason if open_suspend else "" }}</textarea>
+              <span class="mt-1 block text-xs text-slate-500">Up to 255 characters. The partner sees this reason on their business page.</span>
+            </label>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="submit" class="{{ ui.btn_danger }}">{{ ui.icon("ban", "h-4 w-4") }} Suspend {{ b.business_name }}</button>
+              <button type="button" class="{{ ui.btn_light }}" onclick="toggleSuspend({{ b.business_id }})">Cancel</button>
+            </div>
+          </form>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="mt-3">
+    {{ ui.empty("store", "No business matches these filters", "Try another status or type, or show every business.",
+                "/admin/businesses", "Show all businesses") }}
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Opens or closes a business's suspend form.
+  function toggleSuspend(id) {
+    const form = document.getElementById("suspend-" + id);
+    const opener = document.querySelector('[aria-controls="suspend-' + id + '"]');
+    const open = form.classList.toggle("hidden") === false;
+    if (opener) opener.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) form.querySelector("textarea").focus();
+  }
+</script>
+{% endblock %}

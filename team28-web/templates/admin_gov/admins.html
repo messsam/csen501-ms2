@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% import "admin_gov/_ui.html" as ui %}
+{% block title %}Admins{% endblock %}
+{% block content %}
+{{ ui.heading("Admins", "Create admin accounts, and choose the zone each Zone Admin manages. Only Super Admins see this page.") }}
+
+<div class="grid gap-6 lg:grid-cols-5">
+  <section class="{{ ui.card }} lg:col-span-3" aria-labelledby="admins-title">
+    <h2 id="admins-title" class="text-base font-semibold text-slate-900">All admins <span class="font-normal text-slate-400">({{ admins|length }})</span></h2>
+    <ul class="mt-3 divide-y divide-slate-100">
+      {% for a in admins %}
+        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-600" aria-hidden="true">
+              {{- a.admin_name.split()|map("first")|join|upper -}}
+            </span>
+            <div class="min-w-0">
+              <p class="truncate font-medium text-slate-900">{{ a.admin_name }}{% if a.admin_id == user.user_id %} <span class="text-xs font-normal text-slate-500">(you)</span>{% endif %}</p>
+              <p class="truncate text-xs text-slate-500">{{ a.username }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            {{ ui.badge(a.role) }}
+            {% if a.role == "Zone Admin" %}{{ ui.tag(a.zone_name or "No zone") }}{% else %}<span class="text-xs text-slate-500">every zone</span>{% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="{{ ui.card }} lg:col-span-2" aria-labelledby="move-title">
+    <h2 id="move-title" class="flex items-center gap-2 text-base font-semibold text-slate-900">{{ ui.icon("map", "h-5 w-5 text-indigo-500") }} Move a Zone Admin</h2>
+    <p class="mt-1 text-xs text-slate-500">A Zone Admin manages the businesses and customers of one zone. Super Admins have no zone.</p>
+    {% set zone_admins = admins|selectattr("role", "equalto", "Zone Admin")|list %}
+    {% if zone_admins %}
+      <form method="post" action="/admin/admins/assign-zone" class="mt-4 space-y-4">
+        <label class="block">
+          <span class="text-sm font-medium text-slate-700">Zone Admin <span class="text-red-600" aria-hidden="true">*</span></span>
+          <select name="admin_id" required class="{{ ui.input }}">
+            <option value="">Choose a Zone Admin</option>
+            {% for a in zone_admins %}
+              <option value="{{ a.admin_id }}" {% if assign.admin_id == a.admin_id %}selected{% endif %}>{{ a.admin_name }} (now {{ a.zone_name or "no zone" }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium text-slate-700">New zone <span class="text-red-600" aria-hidden="true">*</span></span>
+          <select name="zone_id" required class="{{ ui.input }}">
+            <option value="">Choose a zone</option>
+            {% for z in zones %}
+              <option value="{{ z.zone_id }}" {% if assign.zone_id == z.zone_id %}selected{% endif %}>{{ z.zone_name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button type="submit" class="{{ ui.btn }} w-full">Move to this zone</button>
+      </form>
+    {% else %}
+      <p class="mt-4 rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">There is no Zone Admin yet. Create one below.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="mt-6 {{ ui.card }}" aria-labelledby="create-title">
+  <h2 id="create-title" class="flex items-center gap-2 text-base font-semibold text-slate-900">{{ ui.icon("user-plus", "h-5 w-5 text-indigo-500") }} Create an admin</h2>
+  <form method="post" action="/admin/admins/create" class="mt-4 space-y-5" autocomplete="off">
+    <div class="grid gap-4 sm:grid-cols-3">
+      {{ ui.field("First name", "first_name", form.first_name, required=True, maxlength=30) }}
+      {{ ui.field("Middle name", "middle_name", form.middle_name, maxlength=30) }}
+      {{ ui.field("Last name", "last_name", form.last_name, required=True, maxlength=30) }}
+    </div>
+    <div class="grid gap-4 sm:grid-cols-3">
+      {{ ui.field("Username", "username", form.username, required=True, maxlength=30, pattern="\\S+",
+                  title="No spaces", autocomplete="off", hint="Up to 30 characters, no spaces. They sign in with it.") }}
+      {{ ui.field("Password", "password", "", type="password", required=True, maxlength=30, autocomplete="new-password",
+                  hint="Up to 30 characters. Give it to the new admin privately.") }}
+      {{ ui.field("Email", "email", form.email, type="email", required=True, maxlength=100, autocomplete="off") }}
+    </div>
+    <div class="grid gap-4 sm:grid-cols-3">
+      {{ ui.field("Phone", "phone", form.phone, type="tel", maxlength=11, pattern="[0-9]{11}", inputmode="numeric",
+                  title="Exactly 11 digits", hint="Exactly 11 digits, like 01012345678.") }}
+      {{ ui.field("Date of birth", "dob", form.dob, type="date", max=today.isoformat()) }}
+    </div>
+    <div class="grid gap-4 sm:grid-cols-3">
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Role <span class="text-red-600" aria-hidden="true">*</span></span>
+        <select name="role" id="admin-role" required class="{{ ui.input }}" onchange="adminRole()">
+          {% for r in ["Zone Admin", "Super Admin"] %}
+            <option value="{{ r }}" {% if (form.role or "Zone Admin") == r %}selected{% endif %}>{{ r }}</option>
+          {% endfor %}
+        </select>
+        <span class="mt-1 block text-xs text-slate-500">A Super Admin manages every zone; a Zone Admin manages one.</span>
+      </label>
+      <label class="block" id="admin-zone">
+        <span class="text-sm font-medium text-slate-700">Zone <span class="text-red-600" aria-hidden="true">*</span></span>
+        <select name="zone_id" required class="{{ ui.input }}">
+          <option value="">Choose a zone</option>
+          {% for z in zones %}
+            <option value="{{ z.zone_id }}" {% if form.zone_id == z.zone_id %}selected{% endif %}>{{ z.zone_name }}</option>
+          {% endfor %}
+        </select>
+        <span class="mt-1 block text-xs text-slate-500">The zone this Zone Admin will manage.</span>
+      </label>
+    </div>
+    <button type="submit" class="{{ ui.btn }}">{{ ui.icon("user-plus", "h-4 w-4") }} Create admin</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // The zone is asked only for a Zone Admin: a Super Admin has no zone.
+  function adminRole() {
+    const zoneAdmin = document.getElementById("admin-role").value === "Zone Admin";
+    const wrapper = document.getElementById("admin-zone");
+    const select = wrapper.querySelector("select");
+    wrapper.classList.toggle("hidden", !zoneAdmin);
+    select.required = zoneAdmin;
+    select.disabled = !zoneAdmin;
+  }
+  adminRole();
+</script>
+{% endblock %}

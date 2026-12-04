@@ -1,124 +1,181 @@
 {% extends "base.html" %}
-{% block title %}Sign In or Register — LocalDeliver{% endblock %}
-{% block content %}
-<div class="max-w-3xl mx-auto">
-  <div class="text-center mb-8">
-    <h1 class="text-3xl font-bold text-slate-900">Local Business Delivery & Fulfillment</h1>
-    <p class="mt-2 text-slate-600">Sign in to your portal or create a new Customer, Partner, or Rider account.</p>
-  </div>
+{% block title %}Sign in or sign up{% endblock %}
 
-  <!-- Tabs -->
-  <div class="flex flex-wrap gap-2 justify-center mb-6">
-    <button onclick="showTab('login')" id="tab-login" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white">Login</button>
-    <button onclick="showTab('customer')" id="tab-customer" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-700">Register Customer</button>
-    <button onclick="showTab('partner')" id="tab-partner" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-700">Register Partner</button>
-    <button onclick="showTab('rider')" id="tab-rider" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-700">Register Rider</button>
-  </div>
+{% set input_class = "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" %}
+{% set button_class = "inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700" %}
 
-  <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
-    <!-- Login Form -->
-    <form id="panel-login" method="post" action="/login" class="space-y-4">
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Account Type</label>
-        <select name="role" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-          <option value="Customer">Customer</option>
-          <option value="Partner">Partner</option>
-          <option value="Rider">Rider</option>
-          <option value="Admin">Admin</option>
-        </select>
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
-        <input name="username" type="text" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
-        <input name="password" type="password" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Sign In</button>
-    </form>
+{# A labelled input that keeps its value after a failed submit. #}
+{% macro field(label, name, value="", type="text", hint="", required=False, maxlength=None, pattern=None, title=None, max=None, autocomplete=None, inputmode=None) -%}
+<label class="block">
+  <span class="text-sm font-medium text-slate-700">{{ label }}{% if required %} <span class="text-red-600" aria-hidden="true">*</span>{% else %} <span class="font-normal text-slate-400">(optional)</span>{% endif %}</span>
+  <input type="{{ type }}" name="{{ name }}" value="{{ value or '' }}" class="{{ input_class }}"
+         {% if required %}required{% endif %}
+         {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+         {% if pattern %}pattern="{{ pattern }}"{% endif %}
+         {% if title %}title="{{ title }}"{% endif %}
+         {% if max %}max="{{ max }}"{% endif %}
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}>
+  {% if hint %}<span class="mt-1 block text-xs text-slate-500">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
 
-    <!-- Customer Registration -->
-    <form id="panel-customer" method="post" action="/register/customer" class="hidden space-y-4">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <input name="first_name" placeholder="First Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="middle_name" placeholder="Middle Name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="last_name" placeholder="Last Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <input name="username" placeholder="Username *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="password" type="password" placeholder="Password *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <input name="email" type="email" placeholder="Email *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="phone" pattern="\d{11}" title="Must be exactly 11 digits" placeholder="11-Digit Phone *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="dob" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Create Customer Account</button>
-    </form>
-
-    <!-- Partner Registration -->
-    <form id="panel-partner" method="post" action="/register/partner" class="hidden space-y-4">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <input name="first_name" placeholder="First Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="middle_name" placeholder="Middle Name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="last_name" placeholder="Last Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <input name="username" placeholder="Username *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="password" type="password" placeholder="Password *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <input name="email" type="email" placeholder="Email *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="phone" pattern="\d{11}" title="Must be exactly 11 digits" placeholder="11-Digit Phone *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="dob" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Create Partner Account</button>
-    </form>
-
-    <!-- Rider Registration -->
-    <form id="panel-rider" method="post" action="/register/rider" class="hidden space-y-4">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <input name="first_name" placeholder="First Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="middle_name" placeholder="Middle Name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="last_name" placeholder="Last Name *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <input name="username" placeholder="Username *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="password" type="password" placeholder="Password *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <input name="email" type="email" placeholder="Email *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="phone" pattern="\d{11}" title="Must be exactly 11 digits" placeholder="11-Digit Phone *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="dob" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <input name="vehicle_type" placeholder="Vehicle Type (e.g. Motorcycle) *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <select name="zone_id" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-          <option value="">Select Zone *</option>
-          {% for z in zones %}
-            <option value="{{ z.zone_id }}">{{ z.zone_name }} (Fee: {{ z.delivery_fee }} EGP)</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <input name="plate_no" placeholder="Plate Number *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input name="license_no" placeholder="License Number *" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Create Rider Account</button>
-    </form>
-  </div>
+{# The account fields every sign-up form shares. f holds what the user typed before. #}
+{% macro account_fields(f) %}
+<div class="grid gap-4 sm:grid-cols-3">
+  {{ field("First name", "first_name", f.first_name, required=True, maxlength=30, autocomplete="given-name") }}
+  {{ field("Middle name", "middle_name", f.middle_name, maxlength=30, autocomplete="additional-name") }}
+  {{ field("Last name", "last_name", f.last_name, required=True, maxlength=30, autocomplete="family-name") }}
 </div>
+<div class="grid gap-4 sm:grid-cols-2">
+  {{ field("Username", "username", f.username, required=True, maxlength=30, pattern="\\S+", title="No spaces",
+           autocomplete="username", hint="Up to 30 characters, no spaces. You sign in with it.") }}
+  {{ field("Password", "password", "", type="password", required=True, maxlength=30, autocomplete="new-password",
+           hint="Up to 30 characters.") }}
+</div>
+<div class="grid gap-4 sm:grid-cols-3">
+  {{ field("Email", "email", f.email, type="email", required=True, maxlength=100, autocomplete="email") }}
+  {{ field("Phone", "phone", f.phone, type="tel", maxlength=11, pattern="[0-9]{11}", title="Exactly 11 digits",
+           inputmode="numeric", autocomplete="tel", hint="Exactly 11 digits, like 01012345678.") }}
+  {{ field("Date of birth", "dob", f.dob, type="date", max=today.isoformat(), autocomplete="bday") }}
+</div>
+{% endmacro %}
 
+{% block content %}
+{% set tabs = [("login", "Sign in"), ("customer", "New customer"), ("partner", "New partner"), ("rider", "New rider")] %}
+<div class="grid items-start gap-8 lg:grid-cols-5">
+  <section class="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 p-8 text-white shadow-sm lg:col-span-2">
+    <h1 class="text-3xl font-bold tracking-tight">Local delivery, from the shop to the door.</h1>
+    <p class="mt-3 text-indigo-100">Order from restaurants and pharmacies in your zone, run your business, or deliver for it.</p>
+    <ul class="mt-8 space-y-4">
+      {% for key, title, text in [
+        ("customer", "Customers", "Order from local restaurants and pharmacies, pay by cash, card or wallet, and follow every order to your door."),
+        ("partner", "Partners", "Register your restaurant or pharmacy, manage your products and promotions, and see your sales."),
+        ("rider", "Riders", "Deliver orders in your zone, and follow your earnings and ratings."),
+        ("admin", "Admins", "Approve businesses and look after the platform. A Super Admin creates admin accounts."),
+      ] %}
+        <li class="rounded-xl bg-white/10 p-4">
+          <p class="font-semibold">{{ title }}</p>
+          <p class="mt-1 text-sm text-indigo-100">{{ text }}</p>
+          {% if key != "admin" %}
+            <button type="button" onclick="showTab('{{ key }}', true)" class="mt-2 text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white">
+              Sign up as a {{ key }}
+            </button>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-3">
+    <div role="tablist" aria-label="Sign in or sign up" class="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 pt-3">
+      {% for key, label in tabs %}
+        <button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}"
+                aria-selected="{{ 'true' if tab == key else 'false' }}" tabindex="{{ '0' if tab == key else '-1' }}"
+                onclick="showTab('{{ key }}', true)"
+                class="tab -mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold transition aria-selected:border-indigo-600 aria-selected:text-indigo-700 border-transparent text-slate-500 hover:text-slate-800">
+          {{ label }}
+        </button>
+      {% endfor %}
+    </div>
+
+    <div class="p-6 sm:p-8">
+      {# Sign in #}
+      <div role="tabpanel" id="panel-login" aria-labelledby="tab-login" {% if tab != "login" %}hidden{% endif %}>
+        <form method="post" action="/login" class="space-y-5">
+          <fieldset>
+            <legend class="text-sm font-medium text-slate-700">I am signing in as</legend>
+            <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {% for role in ["Customer", "Partner", "Rider", "Admin"] %}
+                <label class="flex cursor-pointer items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500">
+                  <input type="radio" name="role" value="{{ role }}" class="sr-only" required {% if (login.role or "Customer") == role %}checked{% endif %}>
+                  {{ role }}
+                </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          {{ field("Username", "username", login.username, required=True, maxlength=30, autocomplete="username") }}
+          {{ field("Password", "password", "", type="password", required=True, maxlength=30, autocomplete="current-password") }}
+          <button type="submit" class="{{ button_class }}">Sign in</button>
+          <p class="text-center text-xs text-slate-500">New here? <button type="button" class="font-semibold text-indigo-600 hover:text-indigo-800" onclick="showTab('customer', true)">Create a customer account</button>, or choose a partner or rider account above.</p>
+        </form>
+      </div>
+
+      {# Sign up: customer #}
+      <div role="tabpanel" id="panel-customer" aria-labelledby="tab-customer" {% if tab != "customer" %}hidden{% endif %}>
+        <form method="post" action="/register/customer" class="space-y-4">
+          <p class="text-sm text-slate-600">Order from restaurants and pharmacies in your zone. After signing in, add your address to start.</p>
+          {{ account_fields(forms.customer or {}) }}
+          <button type="submit" class="{{ button_class }}">Create my customer account</button>
+        </form>
+      </div>
+
+      {# Sign up: partner #}
+      <div role="tabpanel" id="panel-partner" aria-labelledby="tab-partner" {% if tab != "partner" %}hidden{% endif %}>
+        <form method="post" action="/register/partner" class="space-y-4">
+          <p class="text-sm text-slate-600">First your own account; after signing in you register your business, and an admin approves it.</p>
+          {{ account_fields(forms.partner or {}) }}
+          <button type="submit" class="{{ button_class }}">Create my partner account</button>
+        </form>
+      </div>
+
+      {# Sign up: rider #}
+      {% set r = forms.rider or {} %}
+      <div role="tabpanel" id="panel-rider" aria-labelledby="tab-rider" {% if tab != "rider" %}hidden{% endif %}>
+        <form method="post" action="/register/rider" class="space-y-4">
+          <p class="text-sm text-slate-600">You deliver orders in one zone and can switch yourself available or unavailable at any time.</p>
+          {{ account_fields(r) }}
+          <div class="grid gap-4 sm:grid-cols-2">
+            {{ field("Vehicle type", "vehicle_type", r.vehicle_type, required=True, maxlength=30, hint="For example Motorcycle or Bicycle.") }}
+            <label class="block">
+              <span class="text-sm font-medium text-slate-700">Zone <span class="text-red-600" aria-hidden="true">*</span></span>
+              <select name="zone_id" required class="{{ input_class }}">
+                <option value="">Choose the zone you deliver in</option>
+                {% for z in zones %}
+                  <option value="{{ z.zone_id }}" {% if r.zone_id and r.zone_id|string == z.zone_id|string %}selected{% endif %}>{{ z.zone_name }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            {{ field("Plate number", "plate_no", r.plate_no, required=True, maxlength=15, hint="Up to 15 characters.") }}
+            {{ field("Driving license number", "license_no", r.license_no, required=True, maxlength=20, hint="Up to 20 characters.") }}
+          </div>
+          <button type="submit" class="{{ button_class }}">Create my rider account</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
 <script>
-  function showTab(name) {
-    ["login", "customer", "partner", "rider"].forEach((t) => {
-      document.getElementById("panel-" + t).classList.toggle("hidden", t !== name);
-      const btn = document.getElementById("tab-" + t);
-      btn.className = t === name
-        ? "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white"
-        : "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-700";
+  // Tabs: click, or the arrow keys once a tab has focus.
+  const tabNames = ["login", "customer", "partner", "rider"];
+  function showTab(name, focusPanel) {
+    tabNames.forEach(function (t) {
+      const selected = t === name;
+      const tab = document.getElementById("tab-" + t);
+      tab.setAttribute("aria-selected", selected ? "true" : "false");
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById("panel-" + t).hidden = !selected;
     });
+    if (focusPanel) {
+      const first = document.querySelector("#panel-" + name + " input:not([type=hidden]):not(.sr-only)");
+      if (first) first.focus();
+    }
   }
+  document.querySelector('[role="tablist"]').addEventListener("keydown", function (e) {
+    const i = tabNames.findIndex(function (t) { return document.getElementById("tab-" + t).getAttribute("aria-selected") === "true"; });
+    let next = null;
+    if (e.key === "ArrowRight") next = tabNames[(i + 1) % tabNames.length];
+    if (e.key === "ArrowLeft") next = tabNames[(i + tabNames.length - 1) % tabNames.length];
+    if (next) {
+      e.preventDefault();
+      showTab(next, false);
+      document.getElementById("tab-" + next).focus();
+    }
+  });
 </script>
 {% endblock %}

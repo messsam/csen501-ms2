@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "admin_gov/_ui.html" as ui %}
+{% import "admin_insights/_charts.html" as charts %}
+{% block title %}Compare zones{% endblock %}
+
+{% macro facts(z) %}
+<ul class="mt-3 space-y-1 text-sm text-slate-600">
+  <li>
+    {% if z.orders %}<strong class="text-slate-900">{{ ui.egp(z.commission) }}</strong> platform commission
+    {% else %}<strong class="text-slate-900">No orders</strong> in this period{% endif %}
+  </li>
+  {% if z.orders %}
+    <li><strong class="text-slate-900">{{ z.orders }}</strong> order{{ "s" if z.orders != 1 }}{% if z.avg_order is not none %}, averaging {{ ui.egp(z.avg_order) }}{% endif %}</li>
+  {% endif %}
+  <li>{% if z.businesses %}<strong class="text-slate-900">{{ z.businesses }}</strong> Active business{{ "es" if z.businesses != 1 }}{% else %}<strong class="text-slate-900">No Active businesses</strong>{% endif %}</li>
+  <li>
+    {% if z.avg_time is not none %}<strong class="text-slate-900">{{ "%.1f"|format(z.avg_time|float) }} min</strong> average delivery over {{ z.deliveries }} deliver{{ "y" if z.deliveries == 1 else "ies" }} (all time)
+    {% else %}<strong class="text-slate-900">No deliveries</strong> yet{% endif %}
+  </li>
+</ul>
+{% endmacro %}
+
+{% block content %}
+{{ ui.insights_nav("compare") }}
+{{ ui.heading("Which zone is strongest, and which needs help?",
+              "Orders and commission count the dates you choose. Active businesses are counted now, and delivery times cover every delivery so far.") }}
+{{ charts.range_form("/admin/insights/compare", start, end, quick_ranges) }}
+
+{% if strongest %}
+  <div class="mt-6 grid gap-4 md:grid-cols-2">
+    <section class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm" aria-labelledby="strongest-title">
+      <p class="flex items-center gap-2 text-sm font-semibold text-emerald-700">{{ ui.icon("trophy", "h-5 w-5") }} Strongest zone</p>
+      <p id="strongest-title" class="mt-1 text-2xl font-bold text-slate-900">{{ strongest.zone_name }}</p>
+      {{ facts(strongest) }}
+    </section>
+    {% if needs_help %}
+      <section class="rounded-2xl border border-amber-300 bg-white p-5 shadow-sm" aria-labelledby="help-title">
+        <p class="flex items-center gap-2 text-sm font-semibold text-amber-700">{{ ui.icon("warning", "h-5 w-5") }} Needs help</p>
+        <p id="help-title" class="mt-1 text-2xl font-bold text-slate-900">{{ needs_help.zone_name }}</p>
+        {{ facts(needs_help) }}
+      </section>
+    {% endif %}
+  </div>
+  <p class="mt-2 text-xs text-slate-500">
+    Ranked by platform commission between {{ ui.day(start) }} and {{ ui.day(end) }}, then by orders, then by Active businesses.
+  </p>
+{% else %}
+  <div class="mt-6">
+    {{ ui.empty("chart", "No orders between " ~ ui.day(start) ~ " and " ~ ui.day(end),
+                "No zone had an order in this period, so there is nothing to rank yet. Try a wider range, like this year.") }}
+  </div>
+{% endif %}
+
+<div class="mt-6 grid gap-6 md:grid-cols-2">
+  {% for panel in panels %}
+    <div class="{{ ui.card }}">{{ charts.bars(panel.bars, panel.caption, panel.note) }}</div>
+  {% endfor %}
+</div>
+<p class="mt-2 text-xs text-slate-500">Zones are listed from strongest to weakest in every chart. Hover over a bar, or move to it with the Tab key, to see all of that zone's numbers.</p>
+
+<details class="mt-6 {{ ui.card }}">
+  <summary class="cursor-pointer text-sm font-semibold text-slate-900">Show the numbers as a table</summary>
+  <div class="mt-4 overflow-x-auto">
+    <table class="min-w-full text-sm">
+      <thead class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <tr>
+          <th scope="col" class="py-2 pr-4">Zone</th>
+          <th scope="col" class="py-2 pr-4 text-right">Orders</th>
+          <th scope="col" class="py-2 pr-4 text-right">Average order</th>
+          <th scope="col" class="py-2 pr-4 text-right">Commission</th>
+          <th scope="col" class="py-2 pr-4 text-right">Active businesses</th>
+          <th scope="col" class="py-2 pr-4 text-right">Deliveries (all time)</th>
+          <th scope="col" class="py-2 text-right">Average delivery (all time)</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for z in rows %}
+          <tr>
+            <th scope="row" class="py-2 pr-4 text-left font-medium text-slate-900">{{ z.zone_name }}</th>
+            <td class="py-2 pr-4 text-right tabular-nums">{{ z.orders }}</td>
+            <td class="py-2 pr-4 text-right tabular-nums">{{ ui.egp(z.avg_order) if z.avg_order is not none else "—" }}</td>
+            <td class="py-2 pr-4 text-right tabular-nums">{{ ui.egp(z.commission) }}</td>
+            <td class="py-2 pr-4 text-right tabular-nums">{{ z.businesses }}</td>
+            <td class="py-2 pr-4 text-right tabular-nums">{{ z.deliveries }}</td>
+            <td class="py-2 text-right tabular-nums">{{ ("%.1f min"|format(z.avg_time|float)) if z.avg_time is not none else "—" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endblock %}

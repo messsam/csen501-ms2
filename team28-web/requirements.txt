@@ -1,7 +1,28 @@
-fastapi
-uvicorn
-pyodbc
-jinja2
-python-multipart
-itsdangerous
-python-dotenv
+# Exactly the versions the website was tested with (Python 3.14 on Windows). They need Python
+# 3.11 or newer; Windows wheels exist for Python 3.11 to 3.15. Keep every line pinned: on
+# 2026-12-04, an unpinned install got opentelemetry-api 1.46.0, which fastapi 0.165 can't use,
+# and every page crashed.
+
+# What the website imports
+fastapi==0.165.0
+uvicorn==0.55.0
+jinja2==3.1.6
+pyodbc==5.5.0
+python-multipart==0.0.34
+itsdangerous==2.2.0
+python-dotenv==1.2.4
+
+# What those bring with them
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+h11==0.16.0
+idna==3.20
+MarkupSafe==3.0.4
+opentelemetry-api==1.45.2
+pydantic==2.14.4
+pydantic_core==2.50.5
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0

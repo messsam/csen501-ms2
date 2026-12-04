@@ -61,10 +61,12 @@ def _text(value: str | None) -> str | None:
 
 
 def _to_int(value: str | None) -> int | None:
+    """A whole number that fits the database's INT, or None (a bigger one would overflow there)."""
     try:
-        return int((value or "").strip())
+        number = int((value or "").strip())
     except ValueError:
         return None
+    return number if -2_147_483_648 <= number <= 2_147_483_647 else None
 
 
 def _money(value: str | None) -> Decimal | None:
@@ -430,8 +432,13 @@ def set_discount(request: Request, product_id: str = Form(""), discount_amount: 
     rc = call_proc("Set_Product_Promotion", (product["product_id"], amount))
     name, price = product["product_name"], product["price"]
     if rc == 0:
-        message = (f'Removed the discount on "{name}". It sells for {_egp(price)} again.' if amount == 0
-                   else f'"{name}" now has a {_egp(amount)} discount: customers pay {_egp(price - amount)}.')
+        if amount == 0:
+            message = f'Removed the discount on "{name}". It sells for {_egp(price)} again.'
+        else:
+            # The price customers pay is the database's final_price, not computed here (rule 1).
+            updated = _my_product(user["user_id"], product["product_id"])
+            message = (f'"{name}" now has a {_egp(amount)} discount: customers pay '
+                       f'{_egp(updated["final_price"])}.')
         return _redirect(request, "/partner/products", message)
     limit = (price / 2).quantize(Decimal("0.01"))
     message = get_error_message(rc, {

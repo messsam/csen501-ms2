@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% import "admin_gov/_ui.html" as ui %}
+{% block title %}Customers and blacklist{% endblock %}
+{% block content %}
+{{ ui.customer_nav("customers") }}
+{{ ui.heading("Customers and blacklist",
+              "Blacklist a customer who breaks the platform's rules, and lift a blacklist you set yourself.") }}
+
+<div class="grid gap-6 lg:grid-cols-5">
+  <section id="blacklist" class="{{ ui.card }} lg:col-span-2" aria-labelledby="blacklist-title">
+    <h2 id="blacklist-title" class="flex items-center gap-2 text-base font-semibold text-slate-900">{{ ui.icon("ban", "h-5 w-5 text-red-600") }} Blacklist a customer</h2>
+    <form method="post" action="/admin/customers/blacklist" class="mt-4 space-y-4" onsubmit="return confirmBlacklist(event, this)">
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Customer <span class="text-red-600" aria-hidden="true">*</span></span>
+        <select name="customer_id" required class="{{ ui.input }}">
+          <option value="">Choose a customer</option>
+          {% for c in customers if c.account_status == "Active" %}
+            <option value="{{ c.customer_id }}" data-name="{{ c.customer_name }}"
+                    {% if not c.can_manage %}disabled{% endif %} {% if form.customer_id == c.customer_id %}selected{% endif %}>
+              {{ c.customer_name }} ({{ c.username }}){% if c.active_zone %} · {{ c.active_zone }}{% endif %}{% if not c.can_manage %} · no address in your zone{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        <span class="mt-1 block text-xs text-slate-500">
+          {% if is_super %}Customers who are already blacklisted aren't listed.
+          {% else %}You can blacklist customers who have an address in {{ user.zone_name }}. The zone shown is their active address's.{% endif %}
+        </span>
+      </label>
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Reason <span class="text-red-600" aria-hidden="true">*</span></span>
+        <textarea name="reason" rows="3" maxlength="255" required class="{{ ui.input }}" placeholder="For example: repeated payment disputes">{{ form.reason or "" }}</textarea>
+        <span class="mt-1 block text-xs text-slate-500">Up to 255 characters.</span>
+      </label>
+      <div class="rounded-xl bg-red-50 p-3 text-xs text-red-900">
+        <p class="font-semibold">What happens</p>
+        <ul class="mt-1 list-disc space-y-0.5 pl-4">
+          <li>The customer can no longer sign in.</li>
+          <li>Their orders that nothing was picked up from yet are cancelled; card and wallet payments go back to their wallet.</li>
+          <li>Their unused vouchers are deleted, and lifting the blacklist won't bring them back.</li>
+        </ul>
+      </div>
+      <button type="submit" class="{{ ui.btn_danger }} w-full">{{ ui.icon("ban", "h-4 w-4") }} Blacklist customer</button>
+    </form>
+  </section>
+
+  <section class="{{ ui.card }} lg:col-span-3" aria-labelledby="blacklisted-title">
+    <h2 id="blacklisted-title" class="text-base font-semibold text-slate-900">Blacklisted customers <span class="font-normal text-slate-400">({{ blacklisted|length }})</span></h2>
+    <p class="mt-1 text-xs text-slate-500">Only the admin who blacklisted a customer can lift it.</p>
+    {% if blacklisted %}
+      <ul class="mt-4 divide-y divide-slate-100">
+        {% for b in blacklisted %}
+          {% set mine = b.admin_id == user.user_id %}
+          <li class="flex flex-wrap items-start justify-between gap-3 py-3">
+            <div class="min-w-0">
+              <p class="flex flex-wrap items-center gap-2 font-medium text-slate-900">{{ b.customer_name }} {{ ui.badge("Blacklisted") }}</p>
+              <p class="mt-1 text-sm text-slate-600"><span class="text-slate-500">Reason:</span> {{ b.reason }}</p>
+              <p class="mt-0.5 text-xs text-slate-500">Blacklisted by {{ "you" if mine else b.blacklisted_by }}</p>
+            </div>
+            {% if mine %}
+              <form method="post" action="/admin/customers/lift">
+                <input type="hidden" name="customer_id" value="{{ b.customer_id }}">
+                <button type="submit" class="{{ ui.btn_light }}">{{ ui.icon("undo", "h-4 w-4") }} Lift blacklist</button>
+              </form>
+            {% else %}
+              <p class="max-w-[12rem] text-xs text-slate-500">Only {{ b.blacklisted_by }} can lift it.</p>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mt-4 rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">No customer is blacklisted.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="mt-6 {{ ui.card }}" aria-labelledby="all-customers-title">
+  <h2 id="all-customers-title" class="text-base font-semibold text-slate-900">All customers <span class="font-normal text-slate-400">({{ customers|length }})</span></h2>
+  {% if customers %}
+    <div class="mt-3 overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th scope="col" class="py-2 pr-4">Customer</th>
+            <th scope="col" class="py-2 pr-4">Email</th>
+            <th scope="col" class="py-2 pr-4">Active address zone</th>
+            <th scope="col" class="py-2 pr-4">Status</th>
+            <th scope="col" class="py-2"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for c in customers %}
+            <tr>
+              <th scope="row" class="py-2.5 pr-4 text-left">
+                <span class="block font-medium text-slate-900">{{ c.customer_name }}</span>
+                <span class="block text-xs font-normal text-slate-500">{{ c.username }}</span>
+              </th>
+              <td class="py-2.5 pr-4 text-slate-600">{{ c.email }}</td>
+              <td class="py-2.5 pr-4">{{ ui.tag(c.active_zone) if c.active_zone else "No address yet" }}</td>
+              <td class="py-2.5 pr-4">{{ ui.badge(c.account_status) }}</td>
+              <td class="py-2.5 text-right">
+                {% if c.account_status == "Active" %}
+                  <span class="inline-flex flex-wrap justify-end gap-x-3 gap-y-1 whitespace-nowrap text-sm font-medium">
+                    <a href="/admin/vouchers?customer={{ c.customer_id }}" class="text-indigo-600 hover:text-indigo-800">Issue voucher</a>
+                    {% if c.can_manage %}<a href="/admin/customers?customer={{ c.customer_id }}#blacklist" class="text-red-600 hover:text-red-800">Blacklist</a>{% endif %}
+                  </span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="mt-3 text-sm text-slate-500">No customer has registered yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // The confirmation names the customer chosen in the list.
+  function confirmBlacklist(event, form) {
+    const option = form.elements.customer_id.selectedOptions[0];
+    const name = option && option.value ? option.dataset.name : "this customer";
+    return confirmAction(event, "Blacklist " + name + "?",
+      name + " won't be able to sign in anymore. Their orders that nothing was picked up from yet will be cancelled, " +
+      "with card and wallet payments refunded to their wallet. Their unused vouchers will be deleted, and lifting " +
+      "the blacklist later won't bring them back.",
+      "Blacklist customer");
+  }
+</script>
+{% endblock %}

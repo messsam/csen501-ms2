@@ -6,6 +6,41 @@ USE LocalDeliveryMarketplace_Team_28;
 GO
 
 -- =============================================================================================
+-- 3.3 Admin zones and platform insights
+-- =============================================================================================
+
+-- 3.3.d revenue of a day: the days that have at least one part that wasn't cancelled (the parts
+-- Daily_Revenue_Report counts), so the page can open on the latest such day and offer the
+-- others as shortcuts
+CREATE OR ALTER VIEW dbo.h28_OrderDays
+AS
+SELECT CAST(o.order_date AS DATE) AS order_day,
+       COUNT(DISTINCT o.order_id) AS number_of_orders
+FROM dbo.Orders o
+INNER JOIN dbo.SubOrder s ON s.order_id = o.order_id AND s.status <> 'Cancelled'
+GROUP BY CAST(o.order_date AS DATE);
+GO
+
+-- =============================================================================================
+-- 3.4 Partner and rider
+-- =============================================================================================
+
+-- 3.4.a partner login: the partner's name for the greeting and the menu, also before the
+-- partner has a business (allBusinessProfiles only lists partners who have one)
+CREATE OR ALTER FUNCTION dbo.h28_PartnerProfile (@partner_id INT)
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT p.partner_id,
+           u.first_name + ' ' + u.last_name AS partner_name
+    FROM dbo.Partner p
+    INNER JOIN dbo.Users u ON u.user_id = p.partner_id
+    WHERE p.partner_id = @partner_id
+);
+GO
+
+-- =============================================================================================
 -- 3.5 Customer account, cart and checkout
 -- =============================================================================================
 

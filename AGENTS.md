@@ -40,13 +40,17 @@ Stack (decided 2026-11-30): **FastAPI** with server-rendered **Jinja2** pages, *
 
 ```
 team28-web/
-  main.py            FastAPI app, SessionMiddleware, routers, AuthRedirectException handler
+  main.py            FastAPI app, SessionMiddleware, /static, routers, error handlers (sign-in redirect,
+                     404/405, 422 from a form, database errors, anything else: never a raw error)
   db.py              get_connection (.env), query_all, query_one, query_scalar, call_proc
   errors.py          DEFAULT_ERROR_MESSAGES, get_error_message(code, custom)
   auth_utils.py      set_flash/pop_flash, get_current_user, home_url_for, require_role, require_super_admin
   routes/auth.py     start page (/), /login, /register/{customer,partner,rider}, /logout
   routes/<section>.py + templates/<section>/   one pair per spec section (table below)
-  templates/base.html  navbar per role, Log out, flash banner, confirm modal, Tailwind
+  templates/base.html  navbar per role, Log out, flash banner, confirm modal, double-submit guard;
+                       blocks title, head, content and scripts
+  templates/error.html the friendly error page main.py's handlers show
+  static/vendor/     tailwindcss-3.4.17.js, served locally so pages need no internet
 Team_28.sql          our SQL helpers (repo root)
 ```
 
@@ -66,7 +70,7 @@ Team_28.sql          our SQL helpers (repo root)
   - **3.5 (built):**
     - pages: `/customer` (home, which links to the 3.6 pages), `/customer/addresses`, `/customer/cards`, `/customer/cart`, `/customer/checkout`, `/customer/checkout/placed/{order_id}`;
     - `POST /customer/cart/add` with `product_id`, `quantity`, `notes` and `next_url`. It starts a cart when the active address has none, then sends the user back to `next_url` with a message. The 3.6 business, favorites and recommendation pages post here by including `templates/customer_cart/_add_to_cart.html` with `product_id` set.
-  - **3.6 (proposed):** `/customer/browse` (search and categories), `/customer/browse/business/{business_id}`, `/customer/browse/favorites`, `/customer/browse/orders`, `/customer/browse/orders/{order_id}`. The 3.5 home and order-placed pages already link to these paths, so they 404 until 3.6 adds them.
+  - **3.6 (built):** `/customer/browse` (search and categories), `/customer/browse/business/{business_id}`, `/customer/browse/favorites`, `/customer/browse/orders`, `/customer/browse/orders/{order_id}`.
   - **Redirects:** a successful checkout goes to `/customer/checkout/placed/{order_id}`, which links to that order's 3.6 tracking page. A successful reorder should go to `/customer/cart`.
 
 ## Conventions (team28-web)
@@ -78,7 +82,7 @@ Team_28.sql          our SQL helpers (repo root)
 - **Form fields:** text fields that may be empty are `str = Form("")`, turned into `None` when blank before the call. Numbers, dates and times also arrive as `str` and are converted in the handler. A failed conversion is a form error, never a 422 page.
 - **Values sent to the database:** dates as `'YYYY-MM-DD'`, times as `'HH:MM'`, money as `Decimal`, BIT as `True`/`False`, NULL as `None`.
 - **Report pages:** the date range comes from a form. The default range must include the seed's orders (2026-09-01 to 2026-09-21), for example from the start of the year to today. Check from ≤ to before calling.
-- **Charts:** Chart.js, included by the page itself inside its content block until `base.html` has a scripts block.
+- **Charts:** plain HTML and CSS bars, no chart library (the 3.3 pages use the macros in `templates/admin_insights/_charts.html`; the 3.4 performance pages draw their own). A page's own JavaScript goes in `{% block scripts %}`.
 
 ## Our SQL helpers (Team_28.sql)
 
@@ -88,14 +92,18 @@ Team_28.sql          our SQL helpers (repo root)
 - **Build on the given objects** where possible (e.g. `h28_OrderTracking` reads `h_OrderSubOrders` and `ZoneDeliveryPerformance`), so the spec's **Uses** objects stay visible.
 - **Style:** 4-space indentation, uppercase keywords, a `dbo.` prefix on every object, CRLF line endings.
 
-Helpers, built and planned (each section's owner writes theirs; the design is in the spec section):
+Helpers (all built; each section's owner writes theirs; the design is in the spec section):
 
 | Helper | Section | Gives |
 |---|---|---|
-| `h28_ProductInfo(product_id)` (built) | 3.5.d | the product's name and its business's name and zone, for add-to-cart messages |
-| `h28_CartBreakdown(cart_id)` (built) | 3.5.d, 3.5.e | per business: name, zone and whether it delivers to the cart's address, status, hours, open now, units, unavailable items, items subtotal, delivery fee (the zone fee, once per business) |
+| `h28_OrderDays` | 3.3.d | the days with at least one part that wasn't cancelled, so the revenue page opens on the latest one |
+| `h28_PartnerProfile(partner_id)` | 3.4.a | the partner's name at login, also before they have a business |
+| `h28_ProductInfo(product_id)` | 3.5.d | the product's name and its business's name and zone, for add-to-cart messages |
+| `h28_CartBreakdown(cart_id)` | 3.5.d, 3.5.e | per business: name, zone and whether it delivers to the cart's address, status, hours, open now, units, unavailable items, items subtotal, delivery fee (the zone fee, once per business) |
 | `h28_ProductCategories` | 3.6.a | categories with at least one available product in an Active business |
+| `h28_ActiveBusinessCards` | 3.6.a | Active businesses with type, zone, open now and expected delivery time, for the result cards |
 | `h28_MyFavoriteBusinesses(customer_id)` | 3.6.b | favorite businesses (`My_Favorites` covers products only) |
+| `h28_MyFavoriteProducts(customer_id)` | 3.6.b | `My_Favorites` with the business, category, prices and whether it delivers to the active address |
 | `h28_OrderTracking(order_id)` | 3.6.c | each part's progress with estimated arrival (formula in spec 3.6.c) |
 | `h28_CancelPreview(order_id)` | 3.6.d | whether the order can be cancelled, the refund amount, and whether it goes to the wallet |
 
@@ -125,7 +133,7 @@ Helpers, built and planned (each section's owner writes theirs; the design is in
 - **The procedures don't hand back new IDs.** After `Checkout_Cart`, the new order is the newest row of `My_Order_History`. `Toggle_Favorite` returns 0 whether it added or removed, so read the state first.
 - **`h_MyActiveCart`** returns NULL when the *active* address has no Active cart, even if other addresses have one. Changing the active address switches carts.
 - **Overly broad results:** `Nearby_Businesses_By_Category` includes other zones, whose products can't be added (-5). `BusinessRatingsSummary` includes Pending and Rejected businesses.
-- **Raw errors still get through.** For now an SQL error raised inside `call_proc` or `query_*`, or a FastAPI 422 from a mistyped `Form` field, reaches the browser raw (see Open items). Validate input so the database never receives malformed values.
+- **Errors that slip through get a generic page.** `main.py` turns an SQL error raised inside `call_proc` or `query_*` into a "The database couldn't complete that" page, and a FastAPI 422 (a missing or mistyped `Form` field) into a message on the form's page. Neither says what to fix, so still validate input so the database never receives malformed values: that includes whole numbers bigger than SQL Server's INT, which overflow there (`_to_int` in the route files returns `None` for them).
 - **The seed's `USE` line.** `tests/seed_data.sql` (the MS2 kit's copy) shipped with `USE LocalDeliveryMarketplace_Team_XX;`, meant to be filled in with the team number. It now says `Team_28`, which is its only change.
 - **Name clash with MS2.** The archived MS2 script (`docs/ms2/Team_28_ms2.sql`) also creates `LocalDeliveryMarketplace_Team_28`. Don't run it on the instance the website uses: it drops that database and rebuilds it without the MS3 helpers.
 - **Resetting needs a drop first:** `MS3_Database_Solution.sql` fails if the database already exists, so drop it before re-running.
@@ -146,7 +154,7 @@ sqlcmd -S "$SERVER" -b -i Team_28.sql
 The first command drops the database: it is the reset, and it discards everything the website changed.
 
 Website (PowerShell, inside `team28-web/`):
-1. `py -m venv .venv`, then `.\.venv\Scripts\Activate.ps1`, then `pip install -r requirements.txt`.
+1. `py -m venv .venv`, then `.\.venv\Scripts\Activate.ps1`, then `pip install -r requirements.txt` (Python 3.11 or newer; every version is pinned, so don't upgrade them).
 2. Copy `.env.example` to `.env` (it's gitignored) and set `DB_SERVER`. If `pyodbc` reports a driver error, switch `DB_DRIVER` between `ODBC Driver 17 for SQL Server` and `ODBC Driver 18 for SQL Server`; both are installed here.
 3. `uvicorn main:app --reload` (run it from `team28-web/`, because the templates path is relative), then open http://127.0.0.1:8000.
 
@@ -170,17 +178,17 @@ There are no automated tests for MS3. Test each page by hand with the seed accou
 
 ## Open items
 
-Gaps in the starter. They sit in shared files, so agree on them with the team before anyone changes them:
-1. **Raw errors (breaks 3.1.a).** There is no handler for `pyodbc.Error` and other exceptions, or for FastAPI's `RequestValidationError` (422), so those show a raw page or JSON. Owner: `main.py`.
-2. **No static files.** There is no `StaticFiles` mount and no head or scripts block in `base.html`, so pages have no clean place for our own CSS, JS, images or Chart.js. Owners: `main.py`, `base.html`.
-3. **Tailwind needs the internet.** It loads from the Play CDN, which Tailwind marks as development-only. Serve a local copy before submission (needs item 2).
-4. **Failed registrations lose everything.** They redirect to `/`, which reopens the Login tab and drops what the user typed. Owners: `routes/auth.py`, `auth/start.html`.
-5. **Login breaks rule 2.** It reads the partner's name straight from the `Users` table; a `Team_28.sql` helper should provide it. Owner: `routes/auth.py`.
-6. **Registration form mismatches.** It requires a phone the database treats as optional; there's no `maxlength` on the inputs; the date of birth isn't limited to past dates. Owners: `auth/start.html`, `routes/auth.py`.
-7. **Stale admin zone.** The session keeps the admin's zone from login, so it goes stale after `Assign_Admin_Zone`. Pages that show the zone should read `h_AdminProfile`.
-8. **Submission work:** pin versions in `requirements.txt` (unpinned installs may differ on a grader's machine). Tested with fastapi 0.165.0, starlette 1.10.0, jinja2 3.1.6 and pyodbc 5.5.0 on Python 3.14.
+The starter's gaps were closed on 2026-12-04. The fixes are in shared files, so the team should review them:
+1. **Raw errors:** `main.py` handles 404, 405, 422, database errors and any other exception. Each shows `templates/error.html`, except a 422 from a form, which becomes a message on that form's page.
+2. **Static files:** `main.py` mounts `static/`, and `base.html` has `head` and `scripts` blocks.
+3. **Tailwind** is served from `static/vendor/tailwindcss-3.4.17.js` (the same Play CDN build, now local), so the pages work offline.
+4. **Sign-up:** a failed one shows the start page again on the same tab, with everything typed except the password. A successful one fills in the sign-in form.
+5. **Login** reads the partner's name from `h28_PartnerProfile`.
+6. **Registration form:** the phone is optional (exactly 11 digits when given), every field has its column's `maxlength`, and the date of birth can't be in the future. The server checks the lengths and the phone again before calling, and names the future date of birth when the database refuses it.
+7. **Admin zone:** every admin page reads `h_AdminProfile` and refreshes the session's name, role and zone, so a change by `Assign_Admin_Zone` shows at once.
+8. **`requirements.txt`** pins the whole tested set (Python 3.11 or newer). Keep it pinned: on 2026-12-04 an unpinned install got `opentelemetry-api` 1.46.0, which FastAPI 0.165 can't use, and every page crashed.
 
-Ask on CMS: is the MS3 `seed_data.sql` on CMS the same as `tests/seed_data.sql` (the MS2 copy everyone tests with)?
+Still open: ask on CMS whether the MS3 `seed_data.sql` on CMS is the same as `tests/seed_data.sql` (the MS2 copy everyone tests with).
 
 ## Team
 

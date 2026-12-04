@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% import "admin_gov/_ui.html" as ui %}
+{% block title %}Vouchers{% endblock %}
+{% block content %}
+{{ ui.customer_nav("vouchers") }}
+{{ ui.heading("Vouchers", "Give a customer a discount on one order, and see every voucher that can still be used.") }}
+
+<div class="grid gap-6 lg:grid-cols-5">
+  <section class="{{ ui.card }} lg:col-span-2" aria-labelledby="issue-title">
+    <h2 id="issue-title" class="flex items-center gap-2 text-base font-semibold text-slate-900">{{ ui.icon("ticket", "h-5 w-5 text-indigo-500") }} Issue a voucher</h2>
+    <form method="post" action="/admin/vouchers/issue" class="mt-4 space-y-4">
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Customer <span class="text-red-600" aria-hidden="true">*</span></span>
+        <select name="customer_id" required class="{{ ui.input }}">
+          <option value="">Choose a customer</option>
+          {% for c in customers %}
+            <option value="{{ c.customer_id }}" {% if c.account_status != "Active" %}disabled{% endif %}
+                    {% if form.customer_id == c.customer_id %}selected{% endif %}>
+              {{ c.customer_name }} ({{ c.username }}){% if c.account_status != "Active" %} · blacklisted{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        <span class="mt-1 block text-xs text-slate-500">Blacklisted customers can't get vouchers.</span>
+      </label>
+
+      {{ ui.field("Promo code", "promo_code", form.promo_code, required=True, maxlength=30, pattern="[A-Za-z0-9_\\-]+",
+                  title="Letters, digits, - and _ only", placeholder="SUMMER10", autocomplete="off",
+                  hint="Up to 30 letters, digits, - or _. It is saved in capital letters and must be unique.") }}
+
+      <fieldset>
+        <legend class="text-sm font-medium text-slate-700">Discount <span class="text-red-600" aria-hidden="true">*</span></legend>
+        <div class="mt-1 grid grid-cols-2 gap-2">
+          {% for value, label, hint in [("percent", "Percentage", "like 10% off"), ("fixed", "Fixed amount", "like 50 EGP off")] %}
+            <label class="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-300 p-3 text-sm has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
+              <input type="radio" name="kind" value="{{ value }}" class="mt-0.5" required {% if (form.kind or "percent") == value %}checked{% endif %} onchange="voucherKind()">
+              <span><span class="block font-medium text-slate-900">{{ label }}</span><span class="block text-xs text-slate-500">{{ hint }}</span></span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700"><span id="amount-label">Amount</span> <span class="text-red-600" aria-hidden="true">*</span></span>
+        <input type="number" id="voucher-amount" name="amount" value="{{ form.amount or '' }}" step="0.01" min="0.01" required inputmode="decimal" class="{{ ui.input }}">
+        <span id="amount-hint" class="mt-1 block text-xs text-slate-500">A percentage from 1 to 100, or an amount in EGP. The discount is never more than the order's items.</span>
+      </label>
+
+      {{ ui.field("Expires on", "expiry_date", form.expiry_date, type="date", required=True, min=today.isoformat(),
+                  hint="The voucher can be used until the end of this day.") }}
+
+      <button type="submit" class="{{ ui.btn }} w-full">{{ ui.icon("ticket", "h-4 w-4") }} Issue voucher</button>
+    </form>
+  </section>
+
+  <section class="{{ ui.card }} lg:col-span-3" aria-labelledby="active-title">
+    <h2 id="active-title" class="text-base font-semibold text-slate-900">Active vouchers <span class="font-normal text-slate-400">({{ vouchers|length }})</span></h2>
+    <p class="mt-1 text-xs text-slate-500">Unused vouchers that haven't expired, the soonest to expire first.</p>
+    {% if vouchers %}
+      <ul class="mt-4 space-y-3">
+        {% for v in vouchers %}
+          <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="rounded-lg border-2 border-dashed border-indigo-300 bg-indigo-50 px-3 py-1.5 font-mono text-sm font-bold tracking-wide text-indigo-800">{{ v.promo_code }}</span>
+              <div class="min-w-0">
+                <p class="truncate font-medium text-slate-900">{{ v.customer_name }}</p>
+                <p class="truncate text-xs text-slate-500">{{ v.username }}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="font-semibold text-slate-900">{{ ("%g"|format(v.amount|float) ~ "% off") if v.is_percentage else (ui.egp(v.amount) ~ " off") }}</p>
+              <p class="text-xs {{ 'font-medium text-amber-700' if v.days_left <= 7 else 'text-slate-500' }}">
+                Expires {{ ui.day(v.expiry_date) }}{% if v.days_left == 0 %} (today){% elif v.days_left <= 30 %} (in {{ v.days_left }} day{{ "s" if v.days_left != 1 }}){% endif %}
+              </p>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mt-4 rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">No voucher can be used right now. Issue one with the form.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // A percentage must be 1 to 100; a fixed amount only has to be above 0. The procedure checks it again.
+  function voucherKind() {
+    const percent = document.querySelector('input[name="kind"][value="percent"]').checked;
+    const amount = document.getElementById("voucher-amount");
+    document.getElementById("amount-label").textContent = percent ? "Percentage off" : "Amount off (EGP)";
+    document.getElementById("amount-hint").textContent = percent
+      ? "From 1 to 100. The discount is never more than the order's items."
+      : "In EGP, more than 0. The discount is never more than the order's items.";
+    amount.min = percent ? "1" : "0.01";
+    if (percent) amount.max = "100"; else amount.removeAttribute("max");
+  }
+  voucherKind();
+</script>
+{% endblock %}

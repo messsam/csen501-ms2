@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% import "admin_gov/_ui.html" as ui %}
+{% block title %}Admin home{% endblock %}
+{% block content %}
+{% set me = profile or {"admin_name": user.name, "role": user.admin_role, "zone_name": user.zone_name} %}
+
+{# 3.2.a: my name, my role and, for a Zone Admin, my zone #}
+<section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="flex min-w-0 items-center gap-4">
+      <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-lg font-bold text-white" aria-hidden="true">
+        {{- me.admin_name.split()|map("first")|join|upper -}}
+      </span>
+      <div class="min-w-0">
+        <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">Admin home</p>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ me.admin_name }}</h1>
+        <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+          {{ ui.badge(me.role) }}
+          {% if me.role == "Zone Admin" %}
+            <span>You manage the <strong class="text-slate-900">{{ me.zone_name or "(no zone yet)" }}</strong> zone: its businesses and its customers.</span>
+          {% else %}
+            <span>You manage every zone. Only Super Admins reinstate businesses, create admins and zones, and change delivery fees.</span>
+          {% endif %}
+        </p>
+      </div>
+    </div>
+    <a href="/admin/password" class="{{ ui.btn_light }}">{{ ui.icon("key", "h-4 w-4") }} Change password</a>
+  </div>
+</section>
+
+{# 3.3.a: is the platform healthy today, and is anything wrong? #}
+<div class="mt-8">
+  {% include "admin_insights/_health.html" %}
+</div>
+
+<section class="mt-8" aria-labelledby="attention-title">
+  <h2 id="attention-title" class="text-lg font-semibold text-slate-900">What needs your attention</h2>
+  <div class="mt-4 grid gap-4 md:grid-cols-3">
+    <a href="/admin/approvals" class="group rounded-2xl border {{ 'border-amber-300' if my_pending else 'border-slate-200' }} bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-md">
+      <div class="flex items-center justify-between">
+        <p class="text-sm font-medium text-slate-500">Awaiting approval</p>
+        <span class="flex h-9 w-9 items-center justify-center rounded-lg {{ 'bg-amber-50 text-amber-700' if my_pending else 'bg-slate-50 text-slate-500' }}">{{ ui.icon("badge") }}</span>
+      </div>
+      <p class="mt-2 text-2xl font-bold tabular-nums text-slate-900">{{ pending|length }}</p>
+      <p class="mt-1 text-xs text-slate-500">
+        {% if not pending %}No business is waiting for a decision.
+        {% elif is_super %}{{ pending|map(attribute="business_name")|join(", ") }}
+        {% else %}{{ my_pending }} in your zone{% if pending|length > my_pending %}, {{ pending|length - my_pending }} in other zones{% endif %}.{% endif %}
+      </p>
+      <p class="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 group-hover:text-indigo-800">Review businesses {{ ui.icon("arrow", "h-4 w-4") }}</p>
+    </a>
+    <a href="/admin/businesses?status=Suspended" class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-md">
+      <div class="flex items-center justify-between">
+        <p class="text-sm font-medium text-slate-500">Suspended businesses</p>
+        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-50 text-slate-500">{{ ui.icon("ban") }}</span>
+      </div>
+      <p class="mt-2 text-2xl font-bold tabular-nums text-slate-900">{{ suspended_count }}</p>
+      <p class="mt-1 text-xs text-slate-500">
+        {% if not suspended_count %}No business is suspended.
+        {% elif is_super %}Reinstate them once the problem is fixed.
+        {% else %}A Super Admin can reinstate them.{% endif %}
+      </p>
+      <p class="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 group-hover:text-indigo-800">See them {{ ui.icon("arrow", "h-4 w-4") }}</p>
+    </a>
+    <a href="/admin/customers" class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-md">
+      <div class="flex items-center justify-between">
+        <p class="text-sm font-medium text-slate-500">Blacklisted customers</p>
+        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-50 text-slate-500">{{ ui.icon("users") }}</span>
+      </div>
+      <p class="mt-2 text-2xl font-bold tabular-nums text-slate-900">{{ blacklisted_count }}</p>
+      <p class="mt-1 text-xs text-slate-500">
+        {% if not blacklisted_count %}No customer is blacklisted.
+        {% elif not my_blacklisted %}None by you: only the admin who set a blacklist can lift it.
+        {% elif my_blacklisted == blacklisted_count %}All by you, so only you can lift {{ "it" if my_blacklisted == 1 else "them" }}.
+        {% else %}{{ my_blacklisted }} by you, so only you can lift {{ "that one" if my_blacklisted == 1 else "those" }}.{% endif %}
+      </p>
+      <p class="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 group-hover:text-indigo-800">Manage customers {{ ui.icon("arrow", "h-4 w-4") }}</p>
+    </a>
+  </div>
+</section>
+
+<section class="mt-8" aria-labelledby="shortcuts-title">
+  <h2 id="shortcuts-title" class="text-lg font-semibold text-slate-900">Everything you can do</h2>
+  <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    {% set shortcuts = [
+      ("/admin/approvals", "badge", "Approve businesses", "Approve or reject new businesses"),
+      ("/admin/businesses", "store", "All businesses", "Filter by status and type; suspend" ~ (" or reinstate" if is_super else "")),
+      ("/admin/customers", "users", "Customers and blacklist", "Blacklist a customer, or lift your blacklist"),
+      ("/admin/vouchers", "ticket", "Vouchers", "Issue a voucher; see active vouchers"),
+      ("/admin/insights", "map", "Zones", "Delivery fees" ~ (", new zones" if is_super else " of every zone")),
+      ("/admin/insights/compare", "chart", "Compare zones", "Which zone is strongest?"),
+      ("/admin/insights/revenue", "cash", "Revenue of a day", "Where did the money come from?"),
+      ("/admin/insights/riders", "trophy", "Riders", "Who is best, who is falling behind?"),
+      ("/admin/insights/market", "bag", "Market", "What sells, what customers love"),
+    ] + ([("/admin/admins", "shield", "Admins", "Create admins; assign Zone Admins")] if is_super else []) %}
+    {% for href, ico, title, text in shortcuts %}
+      <a href="{{ href }}" class="group flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 hover:shadow-sm">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">{{ ui.icon(ico) }}</span>
+        <span class="min-w-0">
+          <span class="block text-sm font-semibold text-slate-900 group-hover:text-indigo-700">{{ title }}</span>
+          <span class="block text-xs text-slate-500">{{ text }}</span>
+        </span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
