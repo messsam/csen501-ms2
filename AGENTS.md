@@ -49,8 +49,10 @@ team28-web/
   routes/<section>.py + templates/<section>/   one pair per spec section (table below)
   templates/base.html  navbar per role, Log out, flash banner, confirm modal, double-submit guard;
                        blocks title, head, content and scripts
+  templates/_theme.html the design system, included in base.html's <head> (see "UI quality")
   templates/error.html the friendly error page main.py's handlers show
-  static/vendor/     tailwindcss-3.4.17.js, served locally so pages need no internet
+  static/vendor/     tailwindcss-3.4.17.js and fonts/ (Plus Jakarta Sans, OFL), served locally so
+                     pages need no internet
 Team_28.sql          our SQL helpers (repo root)
 ```
 
@@ -108,6 +110,13 @@ Helpers (all built; each section's owner writes theirs; the design is in the spe
 | `h28_CancelPreview(order_id)` | 3.6.d | whether the order can be cancelled, the refund amount, and whether it goes to the wallet |
 
 ## UI quality (there is a bonus for exceptional UI)
+
+- **The theme (added 2026-12-04) lives in `templates/_theme.html` and changes only how things look.**
+  - **Palette and font:** it remaps Tailwind's `indigo` to a royal indigo-violet, adds a `gold` brand accent (decoration only, never a status), loads Plus Jakarta Sans from `static/vendor/fonts/` and softens the shadows.
+  - **Polish on existing classes:** gradient primary buttons (`a`/`button` with `bg-indigo-600`), an input focus glow, hover lift on link cards, table row hover, and entrance motion for `#main`'s sections, turned off under `prefers-reduced-motion`.
+  - **What that means for new pages:** keep writing the usual `indigo`/`slate` utility classes and they pick up the theme automatically. Don't hard-code hex colours.
+  - **Shared files it touched:** `base.html` (header, footer, flash, confirm dialog), `auth/start.html` (hero and tabs) and `error.html` got restyled markup. No form, field, link, ID or script changed.
+  - **How it was checked:** the 148-check click-through and Edge screenshots of every page at 1440 px and 390 px (no sideways scroll, no console errors).
 
 - **Answer the question first.** Each 3.3, 3.4.d, 3.4.f, 3.4.g, 3.5.e and 3.6.c page leads with the answer (headline numbers, a ranking, a warning, the next action) and a chart where it helps, with the detail rows below.
 - **One colour per status, everywhere:**

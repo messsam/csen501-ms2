@@ -1,0 +1,136 @@
+{#- Team 28 design system. Included once, in the <head> of base.html, right after Tailwind.
+    It only changes how things look: no page markup, form, link or script depends on it.
+
+    - Colours: `indigo` is remapped to a royal indigo-violet, so every existing indigo-* class
+      (buttons, links, badges, charts) picks it up. `gold` is new: a brand accent used only for
+      decoration (logo, start page), never for a status, so it can't be mistaken for Pending amber.
+      `slate` and the status colours (amber, emerald, red, sky) are Tailwind's own, unchanged.
+    - Font: Plus Jakarta Sans (variable, SIL Open Font License), served from static/vendor/fonts,
+      so the pages still need no internet connection.
+    - Shadows: softer, layered versions of shadow-sm / shadow / md / lg / xl.
+    - The <style> block adds polish to existing classes: gradient primary buttons, input focus
+      glow, card hover lift, table row hover, entrance motion, a glow behind the page. Every rule
+      is more specific than the Tailwind utility it refines, so the order of the styles doesn't
+      matter, and prefers-reduced-motion turns the motion off. -#}
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['"Plus Jakarta Sans"', "ui-sans-serif", "system-ui", "-apple-system", '"Segoe UI"', "Roboto",
+                 "sans-serif", '"Apple Color Emoji"', '"Segoe UI Emoji"', '"Segoe UI Symbol"'],
+        },
+        colors: {
+          indigo: {
+            50: "#f2f3ff", 100: "#e6e8ff", 200: "#d0d3ff", 300: "#adb1ff", 400: "#8a85fc", 500: "#6e62f6",
+            600: "#5b45ea", 700: "#4c35cf", 800: "#3f2da7", 900: "#362a84", 950: "#20184d",
+          },
+          gold: { 200: "#fde9b0", 300: "#fcd97a", 400: "#f8c54a", 500: "#eaa92a", 600: "#c98a12" },
+        },
+        boxShadow: {
+          sm: "0 1px 2px 0 rgb(15 23 42 / 0.04), 0 2px 8px -2px rgb(15 23 42 / 0.06)",
+          DEFAULT: "0 1px 3px 0 rgb(15 23 42 / 0.06), 0 6px 16px -6px rgb(15 23 42 / 0.10)",
+          md: "0 2px 4px -1px rgb(15 23 42 / 0.06), 0 12px 24px -8px rgb(15 23 42 / 0.14)",
+          lg: "0 4px 8px -2px rgb(15 23 42 / 0.06), 0 20px 40px -12px rgb(15 23 42 / 0.18)",
+          xl: "0 8px 16px -4px rgb(15 23 42 / 0.08), 0 28px 56px -16px rgb(15 23 42 / 0.24)",
+        },
+      },
+    },
+  };
+</script>
+<style>
+  @font-face {
+    font-family: "Plus Jakarta Sans";
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("/static/vendor/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  }
+
+  html { -webkit-tap-highlight-color: transparent; text-rendering: optimizeLegibility; }
+  h1 { letter-spacing: -0.022em; }
+  ::selection { background: #d0d3ff; color: #20184d; }
+  :focus-visible { outline-color: #6e62f6; }
+  * { scrollbar-width: thin; scrollbar-color: #c4c8dc transparent; }
+
+  /* A soft royal glow behind every page, under the cards. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60rem 32rem at -5% -10%, rgb(110 98 246 / 0.11), transparent 60%),
+      radial-gradient(48rem 28rem at 105% 0%, rgb(124 58 237 / 0.08), transparent 60%),
+      radial-gradient(44rem 30rem at 50% 115%, rgb(248 197 74 / 0.08), transparent 60%);
+  }
+
+  /* Primary buttons: a royal gradient with a glow, lifted on hover. */
+  a.bg-indigo-600, button.bg-indigo-600 {
+    background-image: linear-gradient(135deg, #6e62f6 0%, #5b45ea 50%, #7c3aed 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(32 24 77 / 0.22), 0 8px 18px -8px rgb(91 69 234 / 0.65);
+  }
+  a.bg-indigo-600:hover, button.bg-indigo-600:not(:disabled):hover {
+    background-image: linear-gradient(135deg, #5b45ea 0%, #4c35cf 50%, #6d28d9 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 4px rgb(32 24 77 / 0.22), 0 12px 24px -10px rgb(91 69 234 / 0.75);
+    transform: translateY(-1px);
+  }
+  /* Approve and danger buttons get the same depth in their own colour. */
+  a.bg-emerald-600, button.bg-emerald-600 {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(6 78 59 / 0.22), 0 8px 18px -8px rgb(5 150 105 / 0.6);
+  }
+  a.bg-red-600, button.bg-red-600 {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(127 29 29 / 0.22), 0 8px 18px -8px rgb(220 38 38 / 0.55);
+  }
+  a.bg-emerald-600:hover, button.bg-emerald-600:not(:disabled):hover,
+  a.bg-red-600:hover, button.bg-red-600:not(:disabled):hover { transform: translateY(-1px); }
+  a.bg-indigo-600:active, button.bg-indigo-600:active,
+  a.bg-emerald-600:active, button.bg-emerald-600:active,
+  a.bg-red-600:active, button.bg-red-600:active { transform: translateY(0); }
+
+  /* Text fields: a soft indigo glow on focus instead of a thin ring. */
+  :is(input, select, textarea)[class]:not([type="radio"]):not([type="checkbox"]):focus {
+    border-color: #6e62f6;
+    box-shadow: 0 0 0 4px rgb(110 98 246 / 0.16);
+  }
+
+  /* Cards that are links lift a little on hover. */
+  a.rounded-2xl.border, a.rounded-xl.border {
+    transition: color .15s, background-color .15s, border-color .15s, box-shadow .2s, transform .2s cubic-bezier(.2, .7, .2, 1);
+  }
+  a.rounded-2xl.border:hover, a.rounded-xl.border:hover { transform: translateY(-2px); }
+
+  /* Table rows light up under the pointer (rows with their own highlight keep it). */
+  tbody > tr:not([class*="bg-"]):hover { background-color: rgb(242 243 255 / 0.6); }
+
+  /* Entrance motion: the page's sections rise in one after another. "backwards" applies the
+     start state only during the delay, so nothing stays transformed after the animation. */
+  @keyframes ld-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes ld-pop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+  @keyframes ld-fade { from { opacity: 0; } to { opacity: 1; } }
+  #main > * { animation: ld-rise .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+  #main > :nth-child(2) { animation-delay: .06s; }
+  #main > :nth-child(3) { animation-delay: .12s; }
+  #main > :nth-child(4) { animation-delay: .18s; }
+  #main > :nth-child(n+5) { animation-delay: .24s; }
+  #confirmModal.flex { animation: ld-fade .18s ease-out; }
+  #confirmModal.flex > div { animation: ld-pop .24s cubic-bezier(.2, .7, .2, 1); }
+
+  /* Start page: a faint dot grid on the dark hero panel. */
+  .ld-dots {
+    background-image: radial-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px);
+    background-size: 18px 18px;
+    mask-image: linear-gradient(to bottom, black, transparent 85%);
+    -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-delay: 0s !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>

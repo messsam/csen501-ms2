@@ -4,12 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}Local Delivery Marketplace{% endblock %} · LocalDeliver</title>
+  {# The tab icon: the brand's royal tile with an L and the gold dot, inline so it needs no file. #}
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236e62f6'/%3E%3Cstop offset='1' stop-color='%23362a84'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M12 9v14h9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='24.5' cy='7.5' r='3.5' fill='%23f8c54a'/%3E%3C/svg%3E">
   {# Tailwind's browser build (v3.4.17, MIT), served from our own static folder so the site
      needs no internet connection and no build step. #}
   <script src="/static/vendor/tailwindcss-3.4.17.js"></script>
+  {% include "_theme.html" %}
   {% block head %}{% endblock %}
 </head>
-<body class="flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased">
+<body class="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900 antialiased">
 {#- The menu of each role. Each entry: link, label, and the paths that belong to it.
     The entry with the longest matching path is marked as the current page. -#}
 {%- set path = request.url.path -%}
@@ -55,21 +58,24 @@
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow">Skip to the page content</a>
 
   <!-- Top bar: brand, the role's menu, who is signed in, Log out -->
-  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+  <header class="sticky top-0 z-30 border-b border-slate-200/70 bg-white/75 shadow-[0_1px_0_rgb(15_23_42/0.03),0_8px_24px_-16px_rgb(32_24_77/0.18)] backdrop-blur-xl backdrop-saturate-150">
+    {# A thin royal-to-gold line along the top of every page. #}
+    <div class="h-0.5 bg-gradient-to-r from-indigo-600 via-violet-500 to-gold-400" aria-hidden="true"></div>
     <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
       <div class="flex min-w-0 items-center gap-6">
-        <a href="/" class="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight text-indigo-600">
-          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+        <a href="/" class="group flex shrink-0 items-center gap-2.5 text-lg font-extrabold tracking-tight text-slate-900">
+          <span class="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-indigo-900 text-white shadow-md shadow-indigo-600/30 ring-1 ring-inset ring-white/20 transition group-hover:shadow-lg group-hover:shadow-indigo-600/40">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/></svg>
+            <span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-gold-400 ring-2 ring-white" aria-hidden="true"></span>
           </span>
-          LocalDeliver
+          <span>Local<span class="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">Deliver</span></span>
         </a>
 
         {% if nav %}
-          <nav class="hidden items-center gap-1 text-sm font-medium md:flex" aria-label="Main menu">
+          <nav class="hidden items-center gap-1 rounded-xl bg-slate-100/70 p-1 text-sm font-medium ring-1 ring-inset ring-slate-200/60 md:flex" aria-label="Main menu">
             {% for href, label, paths in nav %}
               <a href="{{ href }}"
-                 class="rounded-lg px-3 py-2 transition {{ 'bg-indigo-50 text-indigo-700' if href == current.href else 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
+                 class="rounded-lg px-3 py-1.5 transition {{ 'bg-white font-semibold text-indigo-700 shadow-sm ring-1 ring-slate-900/5' if href == current.href else 'text-slate-600 hover:bg-white/70 hover:text-slate-900' }}"
                  {% if href == current.href %}aria-current="page"{% endif %}>{{ label }}</a>
             {% endfor %}
           </nav>
@@ -84,8 +90,13 @@
               {{ user.admin_role if user.role == "Admin" else user.role }}{% if user.zone_name %} · {{ user.zone_name }}{% endif %}
             </div>
           </div>
+          {# Initials of the signed-in user (decoration only; the name is written next to it). #}
+          <span class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-xs font-bold text-white shadow-sm ring-2 ring-white sm:flex" aria-hidden="true">
+            {{- (user.name.split()|map("first")|join|upper)[:2] -}}
+          </span>
           <form method="post" action="/logout" class="shrink-0">
-            <button type="submit" class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-red-50 hover:text-red-700">
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-700">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="hidden h-4 w-4 sm:block" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
               Log out
             </button>
           </form>
@@ -95,10 +106,10 @@
 
     {% if nav %}
       {# The same menu on phones, as a row that scrolls sideways. #}
-      <nav class="flex gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2 text-sm font-medium md:hidden" aria-label="Main menu">
+      <nav class="flex gap-1 overflow-x-auto border-t border-slate-200/60 px-4 py-2 text-sm font-medium md:hidden" aria-label="Main menu">
         {% for href, label, paths in nav %}
           <a href="{{ href }}"
-             class="shrink-0 rounded-lg px-3 py-1.5 transition {{ 'bg-indigo-50 text-indigo-700' if href == current.href else 'text-slate-600 hover:bg-slate-100' }}"
+             class="shrink-0 rounded-lg px-3 py-1.5 transition {{ 'bg-indigo-600/10 font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/15' if href == current.href else 'text-slate-600 hover:bg-slate-100' }}"
              {% if href == current.href %}aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
       </nav>
@@ -114,7 +125,7 @@
         "info": ("border-sky-200 bg-sky-50 text-sky-900", "M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"),
         "success": ("border-emerald-200 bg-emerald-50 text-emerald-800", "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"),
       }.get(flash.category, ("border-emerald-200 bg-emerald-50 text-emerald-800", "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z")) %}
-      <div class="mb-6 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-sm {{ tone[0] }}"
+      <div class="mb-6 flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm shadow-md ring-1 ring-inset ring-white/60 {{ tone[0] }}"
            role="{{ 'alert' if flash.category == 'error' else 'status' }}">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ tone[1] }}"/></svg>
         <p class="flex-1 font-medium">{{ flash.message }}</p>
@@ -127,18 +138,24 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="border-t border-slate-200 bg-white">
-    <div class="mx-auto max-w-7xl px-4 py-4 text-xs text-slate-400 sm:px-6 lg:px-8">LocalDeliver · Local Delivery Marketplace · CSEN501 Team 28</div>
+  <footer class="border-t border-slate-200/70 bg-white/70 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <span class="flex items-center gap-2">
+        <span class="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-indigo-500 to-gold-400" aria-hidden="true"></span>
+        <span><span class="font-semibold text-slate-700">LocalDeliver</span> · Local Delivery Marketplace</span>
+      </span>
+      <span class="text-slate-400">CSEN501 Databases I · Team 28</span>
+    </div>
   </footer>
 
   <!-- Confirmation dialog for actions that can't be undone (3.1.f).
        Use on a form: onsubmit="return confirmAction(event, 'Title', 'What will happen', 'Button label')".
        The last argument is optional. -->
-  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
        role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
-    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+    <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-900/5 sm:p-7">
       <div class="flex items-start gap-4">
-        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-inset ring-red-100">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
         </span>
         <div class="min-w-0">
@@ -147,10 +164,10 @@
         </div>
       </div>
       <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" id="confirmCancelBtn" class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">
+        <button type="button" id="confirmCancelBtn" class="rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">
           Go back
         </button>
-        <button type="button" id="confirmProceedBtn" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+        <button type="button" id="confirmProceedBtn" class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700">
           Yes, continue
         </button>
       </div>
