@@ -1,0 +1,91 @@
+{% extends "auth/_layout.html" %}
+{% import "auth/_forms.html" as f %}
+{% import "_icons.html" as ic %}
+{% set meta = {
+  "customer": ("Customer", "scenes/dining.jpg", "Order from places near you", "Add your address after signing up and everything that delivers to you appears.", "bag"),
+  "partner": ("Partner", "scenes/kitchen.jpg", "Bring your business online", "After this, you register your restaurant or pharmacy and an admin approves it.", "store"),
+  "rider": ("Rider", "scenes/rider.jpg", "Deliver in your zone", "You start as available, and switch it off whenever you stop riding.", "truck"),
+}[kind] %}
+{% set panel_photo = meta[1] %}
+{% set panel_eyebrow = meta[0] ~ " account" %}
+{% set panel_title = meta[2] %}
+{% set panel_text = meta[3] %}
+{% block title %}Sign up as a {{ kind }}{% endblock %}
+
+{#- Sign up, step 2 (3.5.a Customer_Register, 3.4.a Partner_Register, 3.4.e Rider_Register).
+    Every text field has its column's maxlength (the database cuts longer text silently); the
+    server checks them again. After a failed attempt everything but the password is kept. -#}
+{% block form %}
+<div data-reveal>
+  <ol class="flex items-center gap-2 text-xs font-semibold" aria-label="Sign-up steps">
+    <li class="flex items-center gap-2 text-emerald-700">
+      <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white">{{ ic.icon("check", "h-3.5 w-3.5", "3") }}</span>
+      {{ meta[0] }} <a href="/signup" class="font-semibold text-indigo-600 underline decoration-indigo-200 underline-offset-2 hover:decoration-indigo-600">Change</a>
+    </li>
+    <li class="h-px w-8 bg-slate-300" aria-hidden="true"></li>
+    <li class="flex items-center gap-2 text-indigo-700"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-white">2</span> Your details</li>
+  </ol>
+  <h1 class="mt-6 text-3xl font-extrabold tracking-tight text-slate-900">Create your {{ kind }} account</h1>
+  <p class="mt-2 text-sm text-slate-500">Fields marked <span class="text-red-600">*</span> are required.</p>
+</div>
+
+<form method="post" action="/signup/{{ kind }}" class="mt-7 space-y-7" data-reveal style="--d: .08s">
+  <fieldset class="space-y-4">
+    <legend class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">{{ ic.icon("user", "h-4 w-4") }} Your name</legend>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {{ f.field("First name", "first_name", form.first_name, required=True, maxlength=30, autocomplete="given-name", autofocus=not form) }}
+      {{ f.field("Last name", "last_name", form.last_name, required=True, maxlength=30, autocomplete="family-name") }}
+    </div>
+    {{ f.field("Middle name", "middle_name", form.middle_name, maxlength=30, autocomplete="additional-name") }}
+  </fieldset>
+
+  <fieldset class="space-y-4">
+    <legend class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">{{ ic.icon("lock", "h-4 w-4") }} Sign-in details</legend>
+    {{ f.field("Username", "username", form.username, required=True, maxlength=30, pattern="\\S+", title="No spaces",
+               autocomplete="username", icon="user", hint="Up to 30 characters, no spaces. You sign in with it.") }}
+    {{ f.field("Password", "password", "", type="password", required=True, maxlength=30, autocomplete="new-password",
+               icon="lock", hint="Up to 30 characters.") }}
+  </fieldset>
+
+  <fieldset class="space-y-4">
+    <legend class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">{{ ic.icon("mail", "h-4 w-4") }} Contact</legend>
+    {{ f.field("Email", "email", form.email, type="email", required=True, maxlength=100, autocomplete="email", icon="mail",
+               placeholder="name@example.com") }}
+    <div class="grid gap-4 sm:grid-cols-2">
+      {{ f.field("Phone", "phone", form.phone, type="tel", maxlength=11, pattern="[0-9]{11}", title="Exactly 11 digits",
+                 inputmode="numeric", autocomplete="tel", hint="Exactly 11 digits, like 01012345678.") }}
+      {{ f.field("Date of birth", "dob", form.dob, type="date", max=today.isoformat(), autocomplete="bday") }}
+    </div>
+  </fieldset>
+
+  {% if kind == "rider" %}
+    <fieldset class="space-y-4">
+      <legend class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">{{ ic.icon("truck", "h-4 w-4") }} Your vehicle and zone</legend>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {{ f.field("Vehicle type", "vehicle_type", form.vehicle_type, required=True, maxlength=30, list="vehicle-types",
+                   hint="For example Motorcycle or Bicycle.") }}
+        <datalist id="vehicle-types"><option value="Motorcycle"><option value="Scooter"><option value="Bicycle"><option value="Car"></datalist>
+        <label class="block">
+          <span class="text-sm font-semibold text-slate-700">Zone<span class="text-red-600" aria-hidden="true"> *</span></span>
+          <select name="zone_id" required class="{{ f.input_class }} mt-1.5">
+            <option value="">Choose the zone you deliver in</option>
+            {% for z in zones %}
+              <option value="{{ z.zone_id }}" {% if form.zone_id and form.zone_id|string == z.zone_id|string %}selected{% endif %}>{{ z.zone_name }}</option>
+            {% endfor %}
+          </select>
+          <span class="mt-1.5 block text-xs text-slate-500">You get deliveries from this zone only.</span>
+        </label>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {{ f.field("Plate number", "plate_no", form.plate_no, required=True, maxlength=15, hint="Up to 15 characters.") }}
+        {{ f.field("Driving license number", "license_no", form.license_no, required=True, maxlength=20, hint="Up to 20 characters.") }}
+      </div>
+    </fieldset>
+  {% endif %}
+
+  <div class="space-y-4">
+    {{ f.submit("Create my " ~ kind ~ " account") }}
+    <p class="text-center text-sm text-slate-500">Already have an account? <a href="/login" class="font-bold text-indigo-600 hover:text-indigo-800">Sign in</a></p>
+  </div>
+</form>
+{% endblock %}

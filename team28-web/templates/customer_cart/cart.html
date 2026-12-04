@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 {% import "customer_cart/_macros.html" as ui %}
-{% block title %}My cart · LocalDeliver{% endblock %}
+{% block title %}My cart{% endblock %}
 {% block content %}
-{{ ui.tabs(tab, cart_units) }}
-
 <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
   <div>
     <h1 class="text-2xl font-bold tracking-tight text-slate-900">Your cart</h1>
@@ -128,7 +126,7 @@
           </div>
         </dl>
         <p class="mt-3 text-xs text-slate-500">Every business in your cart delivers separately, so each one adds the {{ profile.active_zone }} delivery fee.</p>
-        <a href="/customer/checkout" class="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">
+        <a href="/customer/checkout" class="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-tangerine-400 py-3 text-sm font-bold text-indigo-950 shadow-sm">
           Continue to checkout {{ ui.icon("arrow", "w-4 h-4") }}
         </a>
       </div>

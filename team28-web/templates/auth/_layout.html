@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{#- The sign-in and sign-up pages: the form on the left, a photo with floating cards on the right
+    (lg and up). Pages fill {% block form %} and may set panel_photo, panel_eyebrow, panel_title. -#}
+{% import "_icons.html" as ic %}
+{% import "_art.html" as art %}
+
+{% block public %}
+{% set photo = panel_photo|default("scenes/hero.jpg") %}
+<div class="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+  <!-- The form -->
+  <div class="relative flex flex-col px-5 pb-10 pt-6 sm:px-10 lg:px-14 xl:px-20">
+    <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+      <div class="ld-drift ld-blob absolute -left-32 -top-24 h-96 w-96 text-indigo-200/40"></div>
+      <div class="ld-drift ld-blob absolute -bottom-32 right-0 h-80 w-80 text-gold-200/50" style="animation-delay: -7s"></div>
+    </div>
+    <header class="flex items-center justify-between gap-4">
+      <a href="/" aria-label="Node home">{{ ic.logo("h-7") }}</a>
+      <a href="/" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-slate-500 transition hover:bg-white hover:text-slate-900">
+        {{ ic.icon("arrow-left", "h-4 w-4", "2") }} Home
+      </a>
+    </header>
+
+    {# On phones, a slim photo strip keeps the page friendly without pushing the form down. #}
+    <div class="relative mt-6 h-28 overflow-hidden rounded-3xl lg:hidden" aria-hidden="true">
+      <img src="/static/img/{{ photo }}" alt="" class="h-full w-full object-cover">
+      <div class="absolute inset-0 bg-gradient-to-r from-slate-950/60 to-transparent"></div>
+      <p class="absolute bottom-4 left-5 max-w-[14rem] text-sm font-bold leading-snug text-white">{{ panel_title|default("Your neighbourhood, delivered.") }}</p>
+    </div>
+
+    <main id="main" class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+      {% if flash %}
+        {% set is_error = flash.category == "error" %}
+        <div class="ld-flash mb-6 flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm shadow-sm {{ 'border-red-200 bg-red-50 text-red-800' if is_error else 'border-emerald-200 bg-emerald-50 text-emerald-800' }}"
+             role="{{ 'alert' if is_error else 'status' }}">
+          {{ ic.icon("warning" if is_error else "check-circle", "mt-0.5 h-5 w-5 shrink-0", "1.8") }}
+          <p class="flex-1 font-medium">{{ flash.message }}</p>
+        </div>
+      {% endif %}
+      {% block form %}{% endblock %}
+    </main>
+    <p class="text-center text-xs text-slate-400">CSEN501 Databases I · Team 28</p>
+  </div>
+
+  <!-- The photo panel -->
+  <aside class="relative hidden p-4 lg:block" aria-hidden="true">
+    <div class="sticky top-4 h-[calc(100vh-2rem)] overflow-hidden rounded-[2.5rem] shadow-2xl shadow-indigo-950/20">
+      <img src="/static/img/{{ photo }}" alt="" class="ld-kenburns h-full w-full object-cover">
+      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/10 to-slate-950/0"></div>
+
+      <div class="ld-float absolute left-8 top-8 flex items-center gap-3 rounded-2xl bg-white p-3 pr-5 shadow-xl">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-white">{{ ic.icon("check", "h-5 w-5", "2.4") }}</span>
+        <div><p class="text-sm font-bold text-slate-900">Delivered</p><p class="text-xs text-slate-500">Rate your rider</p></div>
+      </div>
+      <div class="ld-float-slow absolute right-8 top-1/3 w-64 rounded-3xl bg-white p-2 shadow-2xl">
+        {{ art.route_map("w-full rounded-2xl", "7s", "auth") }}
+      </div>
+
+      <div class="absolute inset-x-10 bottom-10 text-white">
+        <p class="text-xs font-bold uppercase tracking-widest text-gold-300">{{ panel_eyebrow|default("Node") }}</p>
+        <p class="mt-3 max-w-md text-3xl font-extrabold leading-tight tracking-tight">{{ panel_title|default("Your neighbourhood, delivered.") }}</p>
+        <p class="mt-3 max-w-md text-sm text-white/75">{{ panel_text|default("Restaurants and pharmacies from your own zone, with a rider you can follow to your door.") }}</p>
+      </div>
+    </div>
+  </aside>
+</div>
+<style>
+  @keyframes ld-kenburns { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.14) translate(-2%, -1.5%); } }
+  .ld-kenburns { animation: ld-kenburns 22s ease-in-out infinite alternate; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Show or hide a password while typing it.
+  function togglePassword(button) {
+    const input = button.parentElement.querySelector("input");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.setAttribute("aria-pressed", show ? "true" : "false");
+    button.setAttribute("aria-label", show ? "Hide the password" : "Show the password");
+    button.querySelectorAll(".ld-eye").forEach(function (icon) { icon.classList.toggle("hidden"); });
+  }
+</script>
+{% block auth_scripts %}{% endblock %}
+{% endblock %}

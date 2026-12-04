@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% import "customer_cart/_macros.html" as ui %}
 {% import "customer_orders/_macros.html" as co %}
-{% block title %}{{ details.business_name }} · LocalDeliver{% endblock %}
+{% block title %}{{ details.business_name }}{% endblock %}
 {% block content %}
-{{ co.menu(tab, cart_units) }}
-
 <p class="mb-4 text-sm"><a href="/customer/browse" class="font-medium text-indigo-600 hover:text-indigo-800">&larr; Back to search</a></p>
 
 {# Can I order from here? #}

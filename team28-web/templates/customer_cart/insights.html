@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% import "customer_cart/_macros.html" as ui %}
+{% import "customer_orders/_macros.html" as co %}
+{% import "_icons.html" as ic %}
+{% import "_art.html" as art %}
+{% block title %}Insights{% endblock %}
+
+{#- Customer insights: where my money goes, added up from My_Order_History and h_OrderSubOrders.
+    Charts are plain HTML bars (AGENTS.md "Charts"). Single-series charts use one indigo hue;
+    the payment split is categorical with a fixed colour per method, validated for colour-blind
+    readers (Card #5b45ea, Wallet #0d9488, Cash #eaa92a: CVD ΔE ≥ 11.7). Gold is below 3:1 on
+    white, so every segment also has a visible label, and each chart has a table view. -#}
+
+{% set method_colors = {"Card": "#5b45ea", "Wallet": "#0d9488", "Cash": "#eaa92a"} %}
+{% set status_tone = {"Delivered": ("bg-emerald-50 text-emerald-800 ring-emerald-200", "check-circle"),
+                      "In Progress": ("bg-amber-50 text-amber-800 ring-amber-200", "truck"),
+                      "Placed": ("bg-sky-50 text-sky-800 ring-sky-200", "clock"),
+                      "Cancelled": ("bg-red-50 text-red-800 ring-red-200", "ban")} %}
+
+{% macro table_view(caption) -%}
+<details class="mt-4 text-sm">
+  <summary class="cursor-pointer select-none text-xs font-semibold text-slate-500 hover:text-indigo-700">Show as a table</summary>
+  <table class="mt-2 w-full text-left text-sm">
+    <caption class="sr-only">{{ caption }}</caption>
+    {{ caller() }}
+  </table>
+</details>
+{%- endmacro %}
+
+{% block content %}
+<style>
+  @keyframes ld-grow-y { from { transform: scaleY(0); } }
+  @keyframes ld-grow-x { from { transform: scaleX(0); } }
+  .ld-bar-y { transform-origin: bottom; animation: ld-grow-y .9s var(--ld-ease-out) backwards; }
+  .ld-bar-x { transform-origin: left; animation: ld-grow-x .9s var(--ld-ease-out) backwards; }
+  .ld-tip { pointer-events: none; opacity: 0; transform: translate(-50%, 4px); transition: opacity .15s, transform .15s; }
+  .ld-hit:is(:hover, :focus-visible) .ld-tip { opacity: 1; transform: translate(-50%, 0); }
+  /* The first and last bars' tips open inwards, so they never hang off the card on a phone. */
+  .ld-tip-start { left: 0; transform: translate(0, 4px); }
+  .ld-tip-end { left: auto; right: 0; transform: translate(0, 4px); }
+  .ld-hit:is(:hover, :focus-visible) :is(.ld-tip-start, .ld-tip-end) { transform: translate(0, 0); }
+  .ld-hit:is(:hover, :focus-visible) .ld-bar-y { filter: brightness(1.08); }
+</style>
+
+<div class="mb-6">
+  <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">Your spending</h1>
+  <p class="mt-1 text-sm text-slate-500">Everything you've ordered on Node, added up. Cancelled orders and refunds are taken out.</p>
+</div>
+
+{% if not orders %}
+  <section class="grid items-center gap-8 rounded-[2rem] bg-white p-10 text-center shadow-sm ring-1 ring-slate-200/70 md:grid-cols-[auto_1fr] md:text-left">
+    <div class="mx-auto">{{ art.steaming_bowl("h-36 w-36") }}</div>
+    <div>
+      <h2 class="text-2xl font-extrabold text-slate-900">Your insights start with your first order</h2>
+      <p class="mt-2 text-slate-600">Once you order, you'll see what you spend each month, your favourite places and how much your vouchers saved you.</p>
+      <a href="/customer" class="mt-5 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-6 py-3 text-sm font-semibold text-white">Find something to eat {{ ic.icon("arrow", "h-4 w-4", "2") }}</a>
+    </div>
+  </section>
+{% else %}
+
+  {# The answer first #}
+  {% set top_business = by_business[0] if by_business else none %}
+  <section class="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-7 text-white shadow-xl shadow-indigo-900/20 sm:p-9">
+    <div class="ld-dots absolute inset-0 -z-10 opacity-50" aria-hidden="true"></div>
+    <div class="ld-drift ld-blob absolute -right-20 -top-20 -z-10 h-72 w-72 text-gold-400/25" aria-hidden="true"></div>
+    <p class="text-sm font-medium text-indigo-200">In total you've paid</p>
+    <p class="mt-1 text-5xl font-extrabold tracking-tight sm:text-6xl"><span data-count="{{ paid }}" data-decimals="2">{{ "{:,.2f}".format(paid) }}</span> <span class="text-2xl font-bold text-indigo-200">EGP</span></p>
+    <p class="mt-3 max-w-2xl text-indigo-100">
+      for {{ order_count }} order{{ "s" if order_count != 1 }}{% if top_business %}, most of it at <strong class="font-semibold text-white">{{ top_business.business_name }}</strong> ({{ ui.egp(top_business.amount) }}){% endif %}.
+      {% if saved %}Your vouchers saved you <strong class="font-semibold text-gold-300">{{ ui.egp(saved) }}</strong>.{% endif %}
+    </p>
+  </section>
+
+  {# KPI tiles #}
+  <section class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
+    {% for ico, label, value, note, tone in [
+      ("receipt", "Orders", order_count ~ "", (orders|length - order_count) ~ " cancelled" if orders|length != order_count else "none cancelled", "bg-indigo-50 text-indigo-600"),
+      ("cart", "Average order", ui.egp(average), "items, fees and discount", "bg-violet-50 text-violet-600"),
+      ("ticket", "Saved with vouchers", ui.egp(saved), "off your items", "bg-amber-50 text-amber-600"),
+      ("wallet", "Refunded to wallet", ui.egp(refunded), "card and wallet payments", "bg-teal-50 text-teal-600"),
+      ("truck", "Delivery fees", ui.egp(fees), "one per business per order", "bg-sky-50 text-sky-600"),
+    ] %}
+      <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 {{ 'col-span-2 lg:col-span-1' if loop.last }}" data-reveal style="--d: {{ loop.index0 * 0.05 }}s">
+        <span class="flex h-10 w-10 items-center justify-center rounded-2xl {{ tone }}">{{ ic.icon(ico, "h-5 w-5", "1.8") }}</span>
+        <p class="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-500">{{ label }}</p>
+        <p class="mt-1 text-xl font-extrabold tracking-tight text-slate-900">{{ value }}</p>
+        <p class="mt-0.5 text-xs text-slate-400">{{ note }}</p>
+      </div>
+    {% endfor %}
+  </section>
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-5">
+    {# Paid per month: one series, so one hue and no legend; the title names it. #}
+    {% set peak = by_month|map(attribute="amount")|max %}
+    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70 lg:col-span-3" data-reveal>
+      <h2 class="text-base font-bold text-slate-900">Paid per month</h2>
+      <p class="text-xs text-slate-500">The six months up to your latest order. Hover a bar for details.</p>
+      <div class="relative mt-6 h-56">
+        <div class="absolute inset-0 flex flex-col justify-between" aria-hidden="true">
+          {% for _ in range(4) %}<div class="border-t border-dashed border-slate-200"></div>{% endfor %}
+          <div class="border-t border-slate-300"></div>
+        </div>
+        <ul class="relative flex h-full items-end gap-3 sm:gap-5">
+          {% for m in by_month %}
+            {% set pct = ((m.amount / peak * 100) if peak else 0)|float %}
+            <li class="ld-hit relative flex h-full flex-1 flex-col items-center justify-end outline-none" tabindex="0"
+                aria-label="{{ m.full }}: {{ ui.egp(m.amount) }}, {{ m.orders }} order{{ 's' if m.orders != 1 }}">
+              <span class="ld-tip {{ 'ld-tip-start' if loop.first else 'ld-tip-end' if loop.last }} absolute bottom-[calc(var(--h)+0.75rem)] left-1/2 z-10 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg" style="--h: {{ pct }}%">
+                <span class="block font-bold">{{ m.full }}</span>{{ ui.egp(m.amount) }} · {{ m.orders }} order{{ "s" if m.orders != 1 }}
+              </span>
+              {% if m.amount and m.amount == peak %}<span class="mb-1.5 text-xs font-bold text-slate-700">{{ "{:,.0f}".format(m.amount) }}</span>{% endif %}
+              <span class="ld-bar-y block w-full max-w-[3.5rem] rounded-t-[4px] bg-indigo-600" style="height: {{ pct if pct > 0 else 0 }}%; {{ 'min-height: 2px; background: #e2e8f0;' if pct == 0 }} animation-delay: {{ loop.index0 * 0.07 }}s"></span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+      <ul class="mt-2 flex gap-3 sm:gap-5" aria-hidden="true">
+        {% for m in by_month %}<li class="flex-1 text-center text-xs font-medium text-slate-500">{{ m.label }}</li>{% endfor %}
+      </ul>
+      {% call table_view("Amount paid per month") %}
+        <thead><tr class="text-xs text-slate-500"><th class="py-1">Month</th><th class="py-1 text-right">Orders</th><th class="py-1 text-right">Paid</th></tr></thead>
+        <tbody>{% for m in by_month %}<tr class="border-t border-slate-100"><td class="py-1">{{ m.full }}</td><td class="py-1 text-right">{{ m.orders }}</td><td class="py-1 text-right font-semibold">{{ ui.egp(m.amount) }}</td></tr>{% endfor %}</tbody>
+      {% endcall %}
+    </section>
+
+    {# Payment split: categorical, fixed colour per method, 2px gaps, legend and labels. #}
+    {% set method_total = by_method.values()|sum %}
+    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70 lg:col-span-2" data-reveal style="--d: .08s">
+      <h2 class="text-base font-bold text-slate-900">How you pay</h2>
+      <p class="text-xs text-slate-500">Order totals by payment method, cancelled orders left out.</p>
+      {% if method_total %}
+        <div class="mt-6 flex h-4 gap-[2px] overflow-hidden rounded-[4px]" role="img"
+             aria-label="{% for method in ['Card', 'Wallet', 'Cash'] if by_method[method] %}{{ method }} {{ ui.egp(by_method[method]) }}{{ ', ' if not loop.last }}{% endfor %}">
+          {% for method in ["Card", "Wallet", "Cash"] if by_method[method] %}
+            <span class="ld-bar-x block h-full" style="width: {{ (by_method[method] / method_total * 100)|float }}%; background: {{ method_colors[method] }}; animation-delay: {{ loop.index0 * 0.1 }}s"></span>
+          {% endfor %}
+        </div>
+        <ul class="mt-5 space-y-3">
+          {% for method in ["Card", "Wallet", "Cash"] %}
+            {% set amount = by_method.get(method, 0) %}
+            <li class="flex items-center justify-between gap-3 text-sm">
+              <span class="flex items-center gap-2.5 font-medium text-slate-700">
+                <span class="h-3 w-3 rounded-[3px]" style="background: {{ method_colors[method] }}"></span>
+                {{ ic.icon({"Card": "card", "Wallet": "wallet", "Cash": "cash"}[method], "h-4 w-4 text-slate-400") }} {{ method }}
+              </span>
+              <span class="text-right">
+                <span class="font-bold text-slate-900">{{ ui.egp(amount) }}</span>
+                <span class="ml-1 text-xs text-slate-400">{{ "%.0f"|format((amount / method_total * 100)|float) }}%</span>
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="mt-6 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">All your orders were cancelled, so there's nothing to split.</p>
+      {% endif %}
+
+      <h3 class="mt-7 text-sm font-bold text-slate-900">Your orders by status</h3>
+      <ul class="mt-3 flex flex-wrap gap-2">
+        {% for status in ["Placed", "In Progress", "Delivered", "Cancelled"] if by_status.get(status) %}
+          <li class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset {{ status_tone[status][0] }}">
+            {{ ic.icon(status_tone[status][1], "h-4 w-4") }} {{ status }} <span class="font-extrabold">{{ by_status[status] }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  {# Where it goes: ranked bars, one hue. #}
+  {% if by_business %}
+    {% set top_amount = by_business[0].amount %}
+    <section class="mt-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70" data-reveal>
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Where your money goes</h2>
+          <p class="text-xs text-slate-500">Items from each business, without delivery fees, in orders you didn't cancel.</p>
+        </div>
+      </div>
+      <ol class="mt-5 space-y-4">
+        {% for b in by_business %}
+          {# Phones: rank, name and amount on one line, the bar under them. From sm: one row. #}
+          <li class="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[1.5rem_minmax(0,14rem)_1fr_auto]">
+            <span class="text-sm font-bold text-slate-400">{{ loop.index }}</span>
+            <a href="/customer/browse/business/{{ b.business_id }}" class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800 hover:text-indigo-700">
+              <img src="{{ business_photo(b.business_id, b.business_name) }}" alt="" class="h-8 w-8 shrink-0 rounded-lg object-cover">
+              <span class="truncate">{{ b.business_name }}</span>
+            </a>
+            <span class="text-right text-sm sm:col-start-4 sm:row-start-1"><span class="font-bold text-slate-900">{{ ui.egp(b.amount) }}</span> <span class="text-xs text-slate-400">· {{ b.parts }} order{{ "s" if b.parts != 1 }}</span></span>
+            <span class="col-span-2 col-start-2 h-3 overflow-hidden rounded-r-[4px] bg-slate-100 sm:col-span-1 sm:col-start-3 sm:row-start-1" aria-hidden="true">
+              <span class="ld-bar-x block h-full rounded-r-[4px] bg-indigo-600" style="width: {{ (b.amount / top_amount * 100)|float }}%; animation-delay: {{ loop.index0 * 0.08 }}s"></span>
+            </span>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
+
+  {# Every order: the table under the charts. #}
+  <section class="mt-6 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/70" data-reveal>
+    <div class="flex items-center justify-between gap-3 p-6 pb-3">
+      <h2 class="text-base font-bold text-slate-900">Your orders</h2>
+      <a href="/customer/browse/orders" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800">Open my orders</a>
+    </div>
+    {# Phones: one card per order. From sm: the table. #}
+    <ul class="divide-y divide-slate-100 border-t border-slate-100 sm:hidden">
+      {% for o in orders|reverse %}
+        <li>
+          <a href="/customer/browse/orders/{{ o.order_id }}" class="flex items-center gap-3 px-6 py-4 active:bg-slate-50">
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-center gap-2 text-sm font-bold text-indigo-700">Order #{{ o.order_id }} {{ co.status_badge(o.status) }}</span>
+              <span class="mt-1 block text-xs text-slate-500">{{ o.order_date.strftime("%d %b %Y, %H:%M") }} · {{ o.payment_method }}{% if o.discount_amount %} · {{ ui.egp(o.discount_amount) }} off{% endif %}</span>
+            </span>
+            <span class="shrink-0 text-right text-sm font-bold text-slate-900">{{ ui.egp(o.total_amount) }}{% if o.refunded_amount %}<span class="block text-xs font-medium text-emerald-700">{{ ui.egp(o.refunded_amount) }} refunded</span>{% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+    <div class="hidden overflow-x-auto sm:block">
+      <table class="w-full min-w-[36rem] text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr><th class="px-6 py-3">Order</th><th class="px-3 py-3">Date</th><th class="px-3 py-3">Status</th><th class="px-3 py-3">Payment</th><th class="px-3 py-3 text-right">Discount</th><th class="px-6 py-3 text-right">Total</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for o in orders|reverse %}
+            <tr>
+              <td class="px-6 py-3 font-semibold"><a href="/customer/browse/orders/{{ o.order_id }}" class="text-indigo-700 hover:underline">Order #{{ o.order_id }}</a></td>
+              <td class="px-3 py-3 text-slate-600">{{ o.order_date.strftime("%d %b %Y, %H:%M") }}</td>
+              <td class="px-3 py-3">{{ co.status_badge(o.status) }}</td>
+              <td class="px-3 py-3 text-slate-600">{{ o.payment_method }}</td>
+              <td class="px-3 py-3 text-right text-slate-600">{{ ui.egp(o.discount_amount) if o.discount_amount else "–" }}</td>
+              <td class="px-6 py-3 text-right font-bold text-slate-900">{{ ui.egp(o.total_amount) }}{% if o.refunded_amount %}<span class="block text-xs font-medium text-emerald-700">{{ ui.egp(o.refunded_amount) }} refunded</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

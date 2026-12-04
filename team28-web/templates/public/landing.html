@@ -1,0 +1,402 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% import "_art.html" as art %}
+{% import "_cards.html" as cards %}
+{% block title %}Food, medicine and more, delivered{% endblock %}
+
+{#- The landing page (3.1.c): what Node is, real businesses and zones from the database,
+    and the way in: Sign in, or Sign up as a customer, partner or rider (admins only sign in).
+    Signed-in users never see it: GET / sends them to their home page. -#}
+{% block public %}
+{% set zone_names = zones|map(attribute="zone_name")|list %}
+{% set top = businesses|selectattr("avg_rating")|list %}
+
+<!-- Navigation: a glass pill floating over the page, with Sign up nested inside it. The white
+     highlight slides to the section being read (script below). -->
+<header id="ldNav" class="ld-landing-nav fixed inset-x-0 top-3 z-40 px-3 sm:top-4 sm:px-6">
+  <div class="ld-landing-bar mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-full pl-5 pr-2 sm:h-[3.75rem] sm:pl-6">
+    <a href="/" class="shrink-0 rounded-full" aria-label="Node home">{{ ic.logo("h-6 sm:h-7") }}</a>
+    <nav id="ldSections" class="relative hidden items-center text-sm font-semibold text-slate-600 md:flex" aria-label="On this page">
+      <span id="ldSpy" class="ld-spy absolute left-0 top-0 h-full rounded-full bg-white opacity-0 shadow-sm ring-1 ring-slate-900/5" aria-hidden="true"></span>
+      <a href="#how" class="relative rounded-full px-4 py-2 hover:text-slate-900">How it works</a>
+      <a href="#near" class="relative rounded-full px-4 py-2 hover:text-slate-900">Restaurants</a>
+      <a href="#join" class="relative rounded-full px-4 py-2 hover:text-slate-900">Partners & riders</a>
+      <a href="#zones" class="relative rounded-full px-4 py-2 hover:text-slate-900">Zones</a>
+    </nav>
+    <div class="flex items-center gap-1">
+      <a href="/login" class="rounded-full px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-white/80 hover:text-slate-900 sm:px-4">Sign in</a>
+      <a href="/signup" class="rounded-full bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white sm:px-5">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="ld-landing overflow-x-clip">
+
+  {% if flash %}
+    {% set is_error = flash.category == "error" %}
+    <div id="ldToast" data-autohide="{{ 'false' if is_error else 'true' }}" class="ld-flash fixed inset-x-4 top-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border bg-white px-4 py-3 text-sm font-medium shadow-xl {{ 'border-red-200 text-red-800' if is_error else 'border-emerald-200 text-emerald-800' }}" role="{{ 'alert' if is_error else 'status' }}">
+      {{ ic.icon("warning" if is_error else "check-circle", "h-5 w-5 shrink-0") }}<p class="flex-1">{{ flash.message }}</p>
+      <button type="button" onclick="ldDismiss(this.parentElement)" class="rounded-md p-1 opacity-60 hover:opacity-100" aria-label="Dismiss this message">{{ ic.icon("x", "h-4 w-4", "2") }}</button>
+    </div>
+  {% endif %}
+
+  <!-- Hero -->
+  <section class="relative isolate pb-16 pt-28 sm:pt-32 lg:pb-24 lg:pt-36">
+    <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+      <div class="ld-drift ld-blob absolute -left-24 top-10 h-[28rem] w-[28rem] text-indigo-300/40"></div>
+      <div class="ld-drift ld-blob absolute right-[-8rem] top-[-4rem] h-[30rem] w-[30rem] text-violet-300/30" style="animation-delay: -6s"></div>
+      <div class="ld-drift ld-blob absolute bottom-[-6rem] left-1/3 h-[24rem] w-[24rem] text-gold-300/40" style="animation-delay: -11s"></div>
+      <div class="ld-dots-ink absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"></div>
+    </div>
+
+    <div class="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:px-8">
+      <div>
+        <p class="ld-flash inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 shadow-sm ring-1 ring-indigo-100">
+          <span class="relative flex h-2 w-2"><span class="ld-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span></span>
+          {% if zone_names %}Delivering now in {{ zone_names[:-1]|join(", ") }}{% if zone_names|length > 1 %} and {% endif %}{{ zone_names[-1] }}{% else %}Restaurants · Pharmacies · Riders{% endif %}
+        </p>
+        <h1 class="mt-6 text-[2.6rem] font-extrabold leading-[1.1] tracking-tight text-slate-900 sm:text-6xl xl:text-7xl">
+          Craving
+          <span class="sr-only">pizza, sushi, koshary or grills?</span>
+          <span class="ld-words text-indigo-600" aria-hidden="true"><span>pizza?</span><span>sushi?</span><span>koshary?</span><span>grills?</span></span><br>
+          It's at your door <span class="ld-shine">in minutes.</span>
+        </h1>
+        <p class="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
+          Order from the restaurants and pharmacies in your zone, pay by cash, card or wallet, and follow your rider all the way to your door.
+        </p>
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <a href="/signup/customer" class="group inline-flex items-center gap-2 rounded-full bg-tangerine-400 px-7 py-3.5 text-base font-bold text-indigo-950">
+            Start ordering {{ ic.icon("arrow", "h-5 w-5 transition group-hover:translate-x-1", "2") }}
+          </a>
+          <a href="/login" class="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 text-base font-semibold text-slate-800 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md">
+            I have an account
+          </a>
+        </div>
+
+        {% if stats %}
+          <dl class="mt-12 grid max-w-xl grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
+            {% for value, decimals, suffix, label in [
+              (stats.businesses, 0, "", "places to order from"),
+              (stats.zones, 0, "", "zones covered"),
+              (stats.min_fee or 0, 0, " EGP", "lowest delivery fee"),
+              (stats.fastest or 0, 0, " min", "fastest delivery"),
+            ] %}
+              <div data-reveal style="--d: {{ loop.index0 * 0.08 }}s">
+                <dt class="sr-only">{{ label }}</dt>
+                <dd class="text-3xl font-extrabold tracking-tight text-slate-900"><span data-count="{{ value }}" data-decimals="{{ decimals }}">{{ value }}</span><span class="text-lg font-bold text-indigo-600">{{ suffix }}</span></dd>
+                <dd class="mt-1 text-xs font-medium text-slate-500">{{ label|capitalize }}</dd>
+              </div>
+            {% endfor %}
+          </dl>
+        {% endif %}
+      </div>
+
+      <!-- Hero visual: photo, live-tracking card, route map, top-rated chip -->
+      <div id="ldHeroArt" class="relative mx-auto w-full max-w-[34rem] lg:max-w-none" aria-hidden="true">
+        <div class="relative aspect-[5/5.4] sm:aspect-[5/4.6]">
+          <div class="absolute inset-[6%_4%_8%_10%] rotate-2 overflow-hidden rounded-[2.75rem] shadow-2xl shadow-indigo-900/25 ring-8 ring-white" data-depth="6">
+            <img src="/static/img/scenes/hero.jpg" alt="" fetchpriority="high" class="h-full w-full scale-105 object-cover">
+            <div class="absolute inset-0 bg-gradient-to-tr from-indigo-950/30 via-transparent to-gold-300/10"></div>
+          </div>
+
+          <div class="ld-float absolute left-0 top-[4%] w-56 rounded-2xl bg-white p-3.5 shadow-xl ring-1 ring-slate-900/5 sm:w-64" data-depth="14">
+            <div class="flex items-center gap-3">
+              <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">{{ ic.icon("truck", "h-5 w-5", "1.8") }}</span>
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-slate-900">Rider on the way</p>
+                <p class="text-xs text-slate-500">Picked up · arriving soon</p>
+              </div>
+            </div>
+            <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-indigo-100"><div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" style="animation: ld-progress 6s var(--ld-ease-in-out) infinite"></div></div>
+          </div>
+
+          <div class="ld-float-slow absolute bottom-0 left-[-2%] w-[58%] rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-slate-900/5" data-depth="20">
+            {{ art.route_map("w-full rounded-2xl", "7s", "hero") }}
+          </div>
+
+          {% if top %}
+            {% set t = top[0] %}
+            <div class="ld-float-x absolute right-[-2%] top-[38%] flex w-52 items-center gap-3 rounded-2xl bg-white p-2.5 shadow-xl ring-1 ring-slate-900/5" data-depth="10">
+              <img src="{{ business_photo(t.business_id, t.business_name, t.business_type) }}" alt="" class="h-12 w-12 rounded-xl object-cover">
+              <div class="min-w-0">
+                <p class="truncate text-sm font-bold text-slate-900">{{ t.business_name }}</p>
+                <p class="flex items-center gap-1 text-xs font-semibold text-slate-600">
+                  <svg viewBox="0 0 20 20" class="h-3.5 w-3.5 text-gold-500" fill="currentColor"><path d="M10 1.5l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L1.3 7.7l6.1-.6z"/></svg>
+                  {{ "%.1f"|format(t.avg_rating) }} · {{ t.expected_delivery_time }} min
+                </p>
+              </div>
+            </div>
+          {% endif %}
+
+          <div class="ld-float absolute bottom-[10%] right-[2%] rounded-2xl bg-gradient-to-br from-gold-300 to-gold-500 px-4 py-3 text-indigo-950 shadow-xl" style="animation-delay: -1.5s" data-depth="16">
+            <p class="text-[11px] font-bold uppercase tracking-wider opacity-70">Pay your way</p>
+            <p class="text-sm font-extrabold">Cash · Card · Wallet</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Categories, scrolling past -->
+  {% set cats = categories if categories else [{"category": "Pizza"}, {"category": "Sushi"}, {"category": "Grill"}, {"category": "Desserts"}, {"category": "Soups"}, {"category": "Vitamins"}] %}
+  <section class="ld-marquee-wrap relative border-y border-slate-200/70 bg-white/70 py-5" aria-label="What you can order">
+    <div class="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-slate-50 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-slate-50 to-transparent"></div>
+    <div class="flex overflow-hidden">
+      <ul class="ld-marquee flex shrink-0 gap-4 pr-4">
+        {% for round in range(2) %}{% for c in cats %}
+          <li class="flex shrink-0 items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-5 shadow-sm ring-1 ring-slate-200/80" {% if round %}aria-hidden="true"{% endif %}>
+            <img src="{{ product_photo(c.category) }}" alt="" class="h-10 w-10 rounded-full object-cover">
+            <span class="text-sm font-semibold text-slate-800">{{ c.category }}</span>
+            {% if c.business_count %}<span class="text-xs text-slate-400">{{ c.business_count }} place{{ "s" if c.business_count != 1 }}</span>{% endif %}
+          </li>
+        {% endfor %}{% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how" class="py-20 lg:py-28">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="mx-auto max-w-2xl text-center" data-reveal>
+        <p class="text-sm font-bold uppercase tracking-widest text-indigo-600">How it works</p>
+        <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">From craving to doorstep in three steps</h2>
+      </div>
+      <div class="relative mt-16 grid gap-6 md:grid-cols-3">
+        <svg class="pointer-events-none absolute left-[16%] right-[16%] top-16 hidden h-4 w-[68%] md:block" viewBox="0 0 600 16" preserveAspectRatio="none" fill="none" aria-hidden="true">
+          <path d="M0 8 C 150 -4, 450 20, 600 8" stroke="#adb1ff" stroke-width="2.5" class="ld-dash-run"/>
+        </svg>
+        {% for art_macro, step, title, text in [
+          (art.steaming_bowl, "1", "Pick what you crave", "Search by name or browse a category. Every place shows whether it's open now, its rating and how long it usually takes."),
+          (art.storefront, "2", "They prepare, a rider is assigned", "Order from several places at once: each one gets its own rider, the least busy one in your zone."),
+          (art.scooter_ride, "3", "Track it to your door", "Watch every part of your order move from Placed to Delivered, with an arrival time based on your zone's real deliveries."),
+        ] %}
+          <div class="relative rounded-[2rem] bg-white p-8 text-center shadow-sm ring-1 ring-slate-200/70 transition duration-300 hover:-translate-y-1 hover:shadow-xl" data-reveal style="--d: {{ loop.index0 * 0.12 }}s">
+            <div class="relative mx-auto w-fit">
+              {{ art_macro("h-28 w-28") }}
+              <span class="absolute -right-1 -top-1 flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white ring-4 ring-white">{{ step }}</span>
+            </div>
+            <h3 class="mt-6 text-lg font-bold text-slate-900">{{ title }}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">{{ text }}</p>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Popular businesses (real ones) -->
+  {% if businesses %}
+    <section id="near" class="bg-gradient-to-b from-white to-slate-50 py-20 lg:py-28">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4" data-reveal>
+          <div>
+            <p class="text-sm font-bold uppercase tracking-widest text-indigo-600">On Node now</p>
+            <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">Loved around the corner</h2>
+            <p class="mt-3 max-w-xl text-slate-600">{{ stats.restaurants }} restaurant{{ "s" if stats.restaurants != 1 }} and {{ stats.pharmacies }} pharmac{{ "ies" if stats.pharmacies != 1 else "y" }}, best rated first. Sign up to see what delivers to your address.</p>
+          </div>
+          <a href="/signup/customer" class="group inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm ring-1 ring-indigo-100 transition hover:bg-indigo-50">
+            See every menu {{ ic.icon("arrow", "h-4 w-4 transition group-hover:translate-x-1", "2") }}
+          </a>
+        </div>
+        <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {% for b in businesses[:6] %}
+            {{ cards.business_tile(b, "/signup/customer", delay=loop.index0 * 0.07) }}
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- Live tracking -->
+  <section class="relative overflow-hidden py-20 lg:py-28">
+    <div class="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
+      <div data-reveal="left">
+        <p class="text-sm font-bold uppercase tracking-widest text-indigo-600">Live tracking</p>
+        <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">Know exactly when it arrives</h2>
+        <p class="mt-4 text-lg leading-relaxed text-slate-600">Every business in your order is its own delivery, with its own rider. You see each one move, and an arrival time worked out from how long deliveries really take in your zone.</p>
+        <ul class="mt-8 space-y-4">
+          {% for ico, title, text in [
+            ("clock", "Honest arrival times", "Based on the business's usual preparation time and your zone's real ride times, and we say so when it's running late."),
+            ("wallet", "Refunds to your wallet", "Cancel before pickup and card or wallet payments come straight back to your wallet."),
+            ("star", "Rate what you got", "Leave feedback for the business and rate your rider after every delivery."),
+          ] %}
+            <li class="flex gap-4" data-reveal style="--d: {{ 0.1 + loop.index0 * 0.1 }}s">
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100">{{ ic.icon(ico, "h-5 w-5", "1.8") }}</span>
+              <div><p class="font-bold text-slate-900">{{ title }}</p><p class="mt-0.5 text-sm text-slate-600">{{ text }}</p></div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="relative" data-reveal="zoom">
+        <div class="ld-blob absolute inset-x-0 inset-y-10 -z-10 mx-auto max-w-sm text-violet-300/50" aria-hidden="true"></div>
+        {{ art.tracking_phone("ld-float-slow") }}
+      </div>
+    </div>
+  </section>
+
+  <!-- Three ways to join -->
+  <section id="join" class="bg-slate-950 py-20 text-white lg:py-28">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="mx-auto max-w-2xl text-center" data-reveal>
+        <p class="text-sm font-bold uppercase tracking-widest text-gold-300">Join Node</p>
+        <h2 class="mt-3 text-3xl font-extrabold tracking-tight sm:text-5xl">Order, sell or ride with us</h2>
+      </div>
+      <div class="mt-14 grid gap-6 lg:grid-cols-3">
+        {% for kind, photo, eyebrow, title, text, cta in [
+          ("customer", "scenes/dining.jpg", "Customers", "Everything near you, one cart", "Order from several restaurants and pharmacies in one checkout, with vouchers, saved cards and a wallet.", "Start ordering"),
+          ("partner", "scenes/kitchen.jpg", "Partners", "Bring your kitchen online", "Register your restaurant or pharmacy, manage your menu and discounts, and see what sells.", "Register your business"),
+          ("rider", "scenes/rider.jpg", "Riders", "Deliver on your own schedule", "Switch yourself available when you want to ride, follow every delivery and keep 80% of each delivery fee.", "Become a rider"),
+        ] %}
+          <a href="/signup/{{ kind }}" class="ld-zoom group relative isolate flex min-h-[26rem] flex-col justify-end overflow-hidden rounded-[2rem] p-7 ring-1 ring-white/10" data-reveal style="--d: {{ loop.index0 * 0.12 }}s">
+            <img src="/static/img/{{ photo }}" alt="" loading="lazy" class="absolute inset-0 -z-10 h-full w-full object-cover">
+            <div class="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/10"></div>
+            <p class="text-xs font-bold uppercase tracking-widest text-gold-300">{{ eyebrow }}</p>
+            <h3 class="mt-2 text-2xl font-extrabold">{{ title }}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-300">{{ text }}</p>
+            <span class="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-slate-900 transition group-hover:bg-gold-300">
+              {{ cta }} {{ ic.icon("arrow", "h-4 w-4 transition group-hover:translate-x-1", "2") }}
+            </span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Zones and fees (real) -->
+  {% if zones %}
+    <section id="zones" class="py-20 lg:py-24">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="grid items-center gap-10 rounded-[2.5rem] bg-white p-8 shadow-sm ring-1 ring-slate-200/70 sm:p-12 lg:grid-cols-[1fr_1.4fr]" data-reveal>
+          <div>
+            <p class="text-sm font-bold uppercase tracking-widest text-indigo-600">Where we deliver</p>
+            <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">{{ zones|length }} zone{{ "s" if zones|length != 1 }}, one flat fee each</h2>
+            <p class="mt-3 text-slate-600">You pay your zone's delivery fee once for each business in your order, whatever you order.</p>
+          </div>
+          <ul class="grid gap-3 sm:grid-cols-2">
+            {% for z in zones %}
+              <li class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-5 py-4 ring-1 ring-inset ring-slate-200/70 transition hover:bg-indigo-50 hover:ring-indigo-100" data-reveal style="--d: {{ loop.index0 * 0.06 }}s">
+                <span class="flex items-center gap-2.5 font-semibold text-slate-800">{{ ic.icon("pin", "h-5 w-5 text-indigo-500", "1.8") }} {{ z.zone_name }}</span>
+                <span class="text-sm font-bold text-slate-900">{{ cards.money(z.delivery_fee) }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- Final call to action -->
+  <section class="px-4 pb-20 sm:px-6 lg:px-8">
+    <div class="relative isolate mx-auto max-w-7xl overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 px-8 py-16 text-center text-white shadow-2xl shadow-indigo-900/30 sm:px-16 sm:py-20" data-reveal="zoom">
+      <div class="ld-dots absolute inset-0 -z-10" aria-hidden="true"></div>
+      <div class="ld-drift ld-blob absolute -right-20 -top-20 -z-10 h-72 w-72 text-gold-400/30" aria-hidden="true"></div>
+      <div class="ld-drift ld-blob absolute -bottom-24 -left-16 -z-10 h-72 w-72 text-violet-400/40" style="animation-delay: -8s" aria-hidden="true"></div>
+      <h2 class="mx-auto max-w-2xl text-3xl font-extrabold tracking-tight sm:text-5xl">Hungry already? Your first order is a minute away.</h2>
+      <p class="mx-auto mt-4 max-w-xl text-indigo-100">Create a free account, add your address and see everything that delivers to you.</p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <a href="/signup" class="rounded-full bg-white px-7 py-3.5 font-bold text-indigo-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-gold-200">Create my account</a>
+        <a href="/login" class="rounded-full px-7 py-3.5 font-bold text-white ring-1 ring-inset ring-white/40 transition hover:bg-white/10">Sign in</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="border-t border-slate-200/70 bg-white">
+  <div class="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr] lg:px-8">
+    <div>
+      {{ ic.logo("h-7") }}
+      <p class="mt-3 max-w-sm text-sm text-slate-500">Local restaurants and pharmacies, delivered by riders from your own zone.</p>
+    </div>
+    <div>
+      <p class="text-sm font-bold text-slate-900">Get started</p>
+      <ul class="mt-3 space-y-2 text-sm text-slate-600">
+        <li><a href="/signup/customer" class="hover:text-indigo-700">Order as a customer</a></li>
+        <li><a href="/signup/partner" class="hover:text-indigo-700">Register your business</a></li>
+        <li><a href="/signup/rider" class="hover:text-indigo-700">Ride with us</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="text-sm font-bold text-slate-900">Account</p>
+      <ul class="mt-3 space-y-2 text-sm text-slate-600">
+        <li><a href="/login" class="hover:text-indigo-700">Sign in (customers, partners, riders and admins)</a></li>
+        <li><a href="/signup" class="hover:text-indigo-700">Create an account</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="border-t border-slate-100">
+    <div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-slate-400 sm:flex-row sm:justify-between sm:px-6 lg:px-8">
+      <span>CSEN501 Databases I · Team 28</span>
+      <span>Photos from Unsplash</span>
+    </div>
+  </div>
+</footer>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    // The navigation pill turns a little more solid once the page scrolls.
+    const nav = document.getElementById("ldNav");
+    const onScroll = function () { nav.classList.toggle("is-scrolled", window.scrollY > 12); };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    // The menu's white highlight slides to the section being read, and to a link the moment it is
+    // clicked (the page then glides there: scroll-behavior in _theme.html).
+    const spy = document.getElementById("ldSpy");
+    const pairs = Array.from(document.querySelectorAll("#ldSections a[href^='#']"))
+      .map(function (a) { return [a, document.querySelector(a.getAttribute("href"))]; })
+      .filter(function (pair) { return pair[1]; });
+    let current = null;
+    function highlight(link) {
+      current = link;
+      pairs.forEach(function (pair) {
+        const on = pair[0] === link;
+        pair[0].classList.toggle("text-slate-900", on);
+        if (on) pair[0].setAttribute("aria-current", "location"); else pair[0].removeAttribute("aria-current");
+      });
+      if (!spy) return;
+      if (!link) { spy.style.opacity = "0"; return; }
+      spy.style.width = link.offsetWidth + "px";
+      spy.style.transform = "translateX(" + link.offsetLeft + "px)";
+      spy.style.opacity = "1";
+    }
+    pairs.forEach(function (pair) { pair[0].addEventListener("click", function () { highlight(pair[0]); }); });
+    if ("IntersectionObserver" in window && pairs.length) {
+      const showing = new Map();
+      // A section counts as "being read" while it crosses a thin band just above the middle of the screen.
+      const so = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) { showing.set(entry.target, entry.isIntersecting); });
+        const hit = pairs.filter(function (pair) { return showing.get(pair[1]); }).pop();
+        highlight(hit ? hit[0] : null);
+      }, { rootMargin: "-45% 0px -50% 0px" });
+      pairs.forEach(function (pair) { so.observe(pair[1]); });
+    }
+    window.addEventListener("resize", function () { if (current) highlight(current); });
+
+    // The hero's floating cards follow the pointer a little (depth from data-depth).
+    const art = document.getElementById("ldHeroArt");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (art && !reduce && window.matchMedia("(pointer: fine)").matches) {
+      const layers = art.querySelectorAll("[data-depth]");
+      let frame = null;
+      window.addEventListener("pointermove", function (e) {
+        if (frame) return;
+        frame = requestAnimationFrame(function () {
+          frame = null;
+          const x = e.clientX / window.innerWidth - 0.5, y = e.clientY / window.innerHeight - 0.5;
+          layers.forEach(function (layer) {
+            const d = parseFloat(layer.dataset.depth);
+            layer.style.translate = (-x * d).toFixed(1) + "px " + (-y * d).toFixed(1) + "px";
+          });
+        });
+      });
+    }
+
+    // The signed-out message fades away on its own.
+    const toast = document.getElementById("ldToast");
+    // Successes fade after 5 seconds; an error stays until it is dismissed, so it can be read.
+    if (toast && toast.dataset.autohide === "true") setTimeout(function () { toast.style.transition = "opacity .5s"; toast.style.opacity = "0"; setTimeout(function () { toast.remove(); }, 600); }, 5000);
+  })();
+</script>
+{% endblock %}

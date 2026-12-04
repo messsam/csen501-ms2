@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% import "customer_cart/_macros.html" as ui %}
 {% import "customer_orders/_macros.html" as co %}
-{% block title %}Order #{{ order.order_id }} · LocalDeliver{% endblock %}
+{% block title %}Order #{{ order.order_id }}{% endblock %}
 {% block content %}
-{{ co.menu(tab, cart_units) }}
-
 <p class="mb-4 text-sm"><a href="/customer/browse/orders" class="font-medium text-indigo-600 hover:text-indigo-800">&larr; Back to my orders</a></p>
 
 {# Order Overview + Whole-Order ETA Answer #}

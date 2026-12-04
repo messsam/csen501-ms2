@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% import "customer_cart/_macros.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Account{% endblock %}
+
+{#- My account (3.5.a): name, wallet balance and active address from h_CustomerProfile, the
+    vouchers I can use (h_MyVouchers), my addresses (h_MyAddresses) and cards (h_MyCards, last
+    4 digits only), each with a link to the page that manages it. -#}
+{% block content %}
+{% set name = profile.customer_name if profile else user.name %}
+{% set initials = (name.split()|map("first")|join|upper)[:2] %}
+
+<section class="relative isolate overflow-hidden rounded-[2rem] bg-white p-6 shadow-sm ring-1 ring-slate-200/70 sm:p-8">
+  <div class="absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-700" aria-hidden="true">
+    <div class="ld-dots absolute inset-0 opacity-50"></div>
+  </div>
+  <div class="flex flex-wrap items-end gap-5 pt-16">
+    <span class="flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-br from-gold-300 to-gold-500 text-3xl font-extrabold text-indigo-950 shadow-xl ring-4 ring-white">{{ initials }}</span>
+    <div class="min-w-0 flex-1 pb-1">
+      <h1 class="truncate text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ name }}</h1>
+      <p class="mt-0.5 text-sm text-slate-500">@{{ user.username }} · Customer</p>
+    </div>
+    <form method="post" action="/logout">
+      <button type="submit" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700">
+        {{ ic.icon("logout", "h-4 w-4") }} Log out
+      </button>
+    </form>
+  </div>
+  <dl class="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    {% for label, value, href in [
+      ("Wallet", ui.egp(profile.wallet_balance if profile else 0), "/customer/insights"),
+      ("Orders", order_count, "/customer/browse/orders"),
+      ("Favorites", favorite_count, "/customer/browse/favorites"),
+      ("Vouchers", vouchers|length, "#vouchers"),
+    ] %}
+      <a href="{{ href }}" class="rounded-2xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/70 transition hover:bg-indigo-50 hover:ring-indigo-100">
+        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ label }}</dt>
+        <dd class="mt-1 text-lg font-extrabold text-slate-900">{{ value }}</dd>
+      </a>
+    {% endfor %}
+  </dl>
+</section>
+
+<div class="mt-6 grid gap-6 lg:grid-cols-2">
+  <!-- Wallet -->
+  <section class="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 p-6 text-white shadow-lg" data-reveal>
+    <div class="ld-drift ld-blob absolute -right-16 -top-16 -z-10 h-56 w-56 text-gold-400/20" aria-hidden="true"></div>
+    <div class="flex items-center justify-between">
+      <p class="text-sm font-semibold text-indigo-200">Node wallet</p>
+      {{ ic.icon("wallet", "h-6 w-6 text-gold-300") }}
+    </div>
+    <p class="mt-6 text-4xl font-extrabold tracking-tight">{{ ui.egp(profile.wallet_balance if profile else 0) }}</p>
+    <p class="mt-2 text-sm text-indigo-200">Pay with it at checkout. When you cancel an order paid by card or wallet, the refund lands here.</p>
+  </section>
+
+  <!-- Vouchers -->
+  <section id="vouchers" class="scroll-mt-24 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70" data-reveal style="--d: .06s">
+    <h2 class="flex items-center gap-2 text-base font-bold text-slate-900">{{ ic.icon("ticket", "h-5 w-5 text-amber-500") }} Vouchers you can use</h2>
+    {% if vouchers %}
+      <ul class="mt-4 space-y-2.5">
+        {% for v in vouchers %}
+          <li class="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 px-4 py-3">
+            <span>
+              <span class="font-mono text-sm font-bold text-amber-900">{{ v.promo_code }}</span>
+              <span class="block text-xs text-amber-800/80">Until {{ v.expiry_date.strftime("%d %b %Y") }}</span>
+            </span>
+            <span class="text-sm font-extrabold text-amber-900">{% if v.is_percentage %}{{ "%g"|format(v.amount) }}% off{% else %}{{ ui.egp(v.amount) }} off{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="mt-3 text-xs text-slate-500">Choose one at checkout. A voucher takes money off your items, never the delivery fees.</p>
+    {% else %}
+      <p class="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">No vouchers right now. Vouchers from our team appear here.</p>
+    {% endif %}
+  </section>
+
+  <!-- Addresses -->
+  <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70" data-reveal>
+    <div class="flex items-center justify-between gap-3">
+      <h2 class="flex items-center gap-2 text-base font-bold text-slate-900">{{ ic.icon("pin", "h-5 w-5 text-indigo-500") }} Addresses</h2>
+      <a href="/customer/addresses" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800">Manage</a>
+    </div>
+    {% if addresses %}
+      <ul class="mt-4 space-y-2">
+        {% for a in addresses[:4] %}
+          <li class="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 {{ 'bg-indigo-50 ring-1 ring-inset ring-indigo-100' if a.is_active else 'bg-slate-50' }}">
+            <span class="min-w-0"><span class="block truncate text-sm font-semibold text-slate-800">{{ a.description }}</span><span class="text-xs text-slate-500">{{ a.zone_name }}</span></span>
+            {% if a.is_active %}<span class="shrink-0 rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-semibold text-white">Delivering here</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if addresses|length > 4 %}<p class="mt-2 text-xs text-slate-500">and {{ addresses|length - 4 }} more</p>{% endif %}
+    {% else %}
+      <a href="/customer/addresses" class="mt-4 flex items-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 p-4 text-sm font-semibold text-indigo-700 hover:border-indigo-300">{{ ic.icon("plus", "h-5 w-5") }} Add your first address</a>
+    {% endif %}
+  </section>
+
+  <!-- Cards -->
+  <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70" data-reveal style="--d: .06s">
+    <div class="flex items-center justify-between gap-3">
+      <h2 class="flex items-center gap-2 text-base font-bold text-slate-900">{{ ic.icon("card", "h-5 w-5 text-violet-500") }} Payment cards</h2>
+      <a href="/customer/cards" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800">Manage</a>
+    </div>
+    {% if cards %}
+      <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+        {% for c in cards[:4] %}
+          <li class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-700 p-4 text-white shadow-md">
+            <span class="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-white/10" aria-hidden="true"></span>
+            <p class="font-mono text-sm tracking-widest">•••• {{ c.last_four_digits }}</p>
+            <p class="mt-3 truncate text-xs text-indigo-100">{{ c.card_holder_name }}</p>
+            <p class="text-xs text-indigo-200">Expires {{ c.expiration_date.strftime("%m/%Y") }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <a href="/customer/cards" class="mt-4 flex items-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 p-4 text-sm font-semibold text-indigo-700 hover:border-indigo-300">{{ ic.icon("plus", "h-5 w-5") }} Save a card for faster checkout</a>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

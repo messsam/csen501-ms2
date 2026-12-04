@@ -3,7 +3,6 @@
 {% import "admin_insights/_charts.html" as charts %}
 {% block title %}Riders{% endblock %}
 {% block content %}
-{{ ui.insights_nav("riders") }}
 {{ ui.heading("Who are the best riders, and who is falling behind?",
               "The ranking counts deliveries completed between the dates you choose. The list of all riders covers all time.") }}
 {{ charts.range_form("/admin/insights/riders", start, end, quick_ranges) }}
@@ -37,7 +36,7 @@
   </section>
 </div>
 
-<div class="mt-6 grid gap-6 lg:grid-cols-5">
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-5">
   <div class="{{ ui.card }} lg:col-span-2">
     {{ charts.bars(bars, "Top 5 riders", "deliveries completed in this period",
                    empty="No rider completed a delivery in this period.") }}

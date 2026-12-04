@@ -1,5 +1,0 @@
-<div class="mb-6 flex gap-2 border-b border-slate-200">
-  {% for key, label, url in [("business", "My business", "/partner"), ("products", "Products", "/partner/products"), ("performance", "Performance", "/partner/performance")] %}
-    <a href="{{ url }}" class="-mb-px border-b-2 px-4 py-2 text-sm font-medium {{ 'border-indigo-600 text-indigo-600' if tab == key else 'border-transparent text-slate-500 hover:text-slate-800' }}">{{ label }}</a>
-  {% endfor %}
-</div>

@@ -1,74 +1,95 @@
 {% extends "base.html" %}
 {% import "partner_rider/_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% import "_art.html" as art %}
 {% block title %}Business performance{% endblock %}
 {% block content %}
-{% include "partner_rider/_partner_tabs.html" %}
-<h1 class="text-2xl font-bold tracking-tight text-slate-900">Business performance</h1>
+{#- 3.4.d: answer first (revenue in the period, the best seller, the rating), then revenue per
+    product and the star breakdown. Same date form and data as before. -#}
+<style>
+  @keyframes ld-grow-x { from { transform: scaleX(0); } }
+  .ld-bar-x { transform-origin: left; animation: ld-grow-x .9s var(--ld-ease-out) backwards; }
+</style>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">Business performance</h1>
+    {% if business %}<p class="mt-1 text-sm text-slate-500">{{ business.business_name }} · {{ start.strftime("%d %b %Y") }} to {{ end.strftime("%d %b %Y") }}</p>{% endif %}
+  </div>
+  {% if business %}
+    <form method="get" action="/partner/performance" class="flex flex-wrap items-end gap-2 rounded-2xl bg-white p-2 shadow-sm ring-1 ring-slate-200/70">
+      <label class="block px-1"><span class="text-xs font-semibold text-slate-500">From</span>
+        <input type="date" name="from_date" value="{{ start.isoformat() }}" class="mt-0.5 block rounded-xl border border-slate-200 px-3 py-2 text-sm"></label>
+      <label class="block px-1"><span class="text-xs font-semibold text-slate-500">To</span>
+        <input type="date" name="to_date" value="{{ end.isoformat() }}" class="mt-0.5 block rounded-xl border border-slate-200 px-3 py-2 text-sm"></label>
+      <button type="submit" class="{{ ui.btn }}">Show</button>
+    </form>
+  {% endif %}
+</div>
 
 {% if business is none %}
-  <div class="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-6">
-    <p class="text-sm text-indigo-900">Sales and feedback belong to your business, and you haven't registered one yet.</p>
-    <a href="/partner" class="mt-3 inline-block {{ ui.btn }}">Register your business</a>
+  <div class="mt-6 grid items-center gap-6 rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200/70 sm:grid-cols-[auto_1fr] sm:text-left">
+    <div class="mx-auto">{{ art.storefront("h-28 w-28") }}</div>
+    <div>
+      <p class="text-lg font-bold text-slate-900">Sales and feedback belong to your business</p>
+      <p class="mt-1 text-sm text-slate-600">You haven't registered one yet.</p>
+      <a href="/partner" class="mt-4 {{ ui.btn }}">Register your business</a>
+    </div>
   </div>
 {% else %}
-  <form method="get" action="/partner/performance" class="mt-4 flex flex-wrap items-end gap-3 {{ ui.card }}">
-    <label class="block"><span class="text-sm font-medium text-slate-700">From</span>
-      <input type="date" name="from_date" value="{{ start.isoformat() }}" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-    <label class="block"><span class="text-sm font-medium text-slate-700">To</span>
-      <input type="date" name="to_date" value="{{ end.isoformat() }}" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-    <button type="submit" class="{{ ui.btn }}">Show</button>
-  </form>
-
-  <div class="mt-6 grid gap-4 sm:grid-cols-3">
-    <div class="{{ ui.card }}">
-      <p class="text-sm text-slate-500">Revenue in this period</p>
-      <p class="mt-1 text-2xl font-bold text-slate-900">{{ ui.egp(revenue) }}</p>
-      <p class="mt-1 text-xs text-slate-500">{{ units }} units sold</p>
-    </div>
-    <div class="{{ ui.card }}">
-      <p class="text-sm text-slate-500">Best seller</p>
-      <p class="mt-1 text-lg font-bold text-slate-900">{{ sales[0].product_name if sales else "No sales yet" }}</p>
-      {% if sales %}<p class="mt-1 text-xs text-slate-500">{{ ui.egp(sales[0].revenue_per_product) }}</p>{% endif %}
-    </div>
-    <div class="{{ ui.card }}">
-      <p class="text-sm text-slate-500">What customers think</p>
+  <div class="mt-6 grid gap-5 lg:grid-cols-3">
+    <section class="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-7 text-white shadow-xl shadow-indigo-900/20 lg:col-span-2">
+      <div class="ld-dots absolute inset-0 -z-10 opacity-50" aria-hidden="true"></div>
+      <div class="ld-drift ld-blob absolute -right-16 -top-16 -z-10 h-64 w-64 text-gold-400/25" aria-hidden="true"></div>
+      <p class="text-sm font-medium text-indigo-200">Revenue in this period</p>
+      <p class="mt-1 text-5xl font-extrabold tracking-tight"><span data-count="{{ revenue or 0 }}" data-decimals="2">{{ "{:,.2f}".format(revenue or 0) }}</span> <span class="text-2xl font-bold text-indigo-200">EGP</span></p>
+      <p class="mt-3 text-indigo-100">
+        {{ units }} unit{{ "s" if units != 1 }} sold{% if sales %}. Your best seller is <strong class="text-white">{{ sales[0].product_name }}</strong> with {{ ui.egp(sales[0].revenue_per_product) }}{% endif %}.
+      </p>
+    </section>
+    <section class="rounded-[2rem] bg-white p-7 shadow-sm ring-1 ring-slate-200/70">
+      <p class="flex items-center gap-2 text-sm font-semibold text-slate-500">{{ ic.icon("star", "h-5 w-5 text-amber-500") }} What customers think</p>
       {% if feedback and feedback.number_of_feedbacks %}
-        <p class="mt-1 text-2xl font-bold text-slate-900">{{ feedback.avg_rating }} <span class="text-base font-medium text-slate-500">/ 5</span></p>
-        <p class="mt-1 text-xs text-slate-500">from {{ feedback.number_of_feedbacks }} feedback{{ "s" if feedback.number_of_feedbacks != 1 }}</p>
+        <p class="mt-3 text-5xl font-extrabold tracking-tight text-slate-900">{{ feedback.avg_rating }} <span class="text-lg font-semibold text-slate-400">/ 5</span></p>
+        <p class="mt-2 text-amber-400" aria-hidden="true">{% for i in range(5) %}<span class="text-xl {{ '' if i < (feedback.avg_rating|float)|round(0, 'common') else 'text-slate-200' }}">★</span>{% endfor %}</p>
+        <p class="mt-1 text-xs text-slate-500">from {{ feedback.number_of_feedbacks }} feedback{{ "s" if feedback.number_of_feedbacks != 1 }}, all time</p>
       {% else %}
-        <p class="mt-1 text-lg font-bold text-slate-900">No ratings yet</p>
+        <p class="mt-3 text-2xl font-extrabold text-slate-900">No ratings yet</p>
+        <p class="mt-1 text-xs text-slate-500">Customers can rate your business after an order is delivered.</p>
       {% endif %}
-    </div>
+    </section>
   </div>
 
-  <div class="mt-6 grid gap-6 lg:grid-cols-2">
-    <div class="{{ ui.card }}">
-      <h2 class="text-base font-semibold text-slate-900">Revenue per product</h2>
+  <div class="mt-6 grid gap-6 lg:grid-cols-5">
+    <section class="{{ ui.card }} lg:col-span-3" data-reveal>
+      <h2 class="flex items-center gap-2 text-base font-bold text-slate-900">{{ ic.icon("chart", "h-5 w-5 text-indigo-500") }} Revenue per product</h2>
       {% if sales %}
-        <div class="mt-4 space-y-3">
+        <ol class="mt-5 space-y-4">
           {% for row in sales %}
-            <div>
-              <div class="flex justify-between text-sm">
-                <span class="font-medium text-slate-800">{{ row.product_name }}</span>
-                <span class="text-slate-600">{{ row.units_sold }} sold · {{ ui.egp(row.revenue_per_product) }}</span>
+            <li class="flex items-center gap-3">
+              <img src="{{ product_photo(None, row.product_name) }}" alt="" class="h-10 w-10 shrink-0 rounded-xl object-cover">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-baseline justify-between gap-3 text-sm">
+                  <span class="truncate font-semibold text-slate-800">{{ loop.index }}. {{ row.product_name }}</span>
+                  <span class="shrink-0 text-slate-500">{{ row.units_sold }} sold · <b class="text-slate-900">{{ ui.egp(row.revenue_per_product) }}</b></span>
+                </div>
+                <div class="mt-1.5 h-2.5 overflow-hidden rounded-r-[4px] bg-slate-100"><div class="ld-bar-x h-full rounded-r-[4px] bg-indigo-600" style="width: {{ row.pct }}%; animation-delay: {{ loop.index0 * 0.08 }}s"></div></div>
               </div>
-              <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-indigo-500" style="width: {{ row.pct }}%"></div></div>
-            </div>
+            </li>
           {% endfor %}
-        </div>
+        </ol>
       {% else %}
-        <p class="mt-4 text-sm text-slate-600">No sales between {{ start.strftime("%d %b %Y") }} and {{ end.strftime("%d %b %Y") }}. Try a wider date range.</p>
+        <p class="mt-5 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No sales between {{ start.strftime("%d %b %Y") }} and {{ end.strftime("%d %b %Y") }}. Try a wider date range.</p>
       {% endif %}
-    </div>
+    </section>
 
-    <div class="{{ ui.card }}">
-      <h2 class="text-base font-semibold text-slate-900">Ratings by stars <span class="text-xs font-normal text-slate-500">(all time)</span></h2>
+    <section class="{{ ui.card }} lg:col-span-2" data-reveal style="--d: .06s">
+      <h2 class="flex items-center gap-2 text-base font-bold text-slate-900">{{ ic.icon("star", "h-5 w-5 text-amber-500") }} Ratings by stars <span class="text-xs font-normal text-slate-500">(all time)</span></h2>
       {% if stars %}
-        <div class="mt-4 space-y-2">{{ ui.stars(stars) }}</div>
+        <div class="mt-5 space-y-3">{{ ui.stars(stars) }}</div>
       {% else %}
-        <p class="mt-4 text-sm text-slate-600">No ratings yet. Customers can rate your business after an order is delivered.</p>
+        <p class="mt-5 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No ratings yet. Customers can rate your business after an order is delivered.</p>
       {% endif %}
-    </div>
+    </section>
   </div>
 {% endif %}
 {% endblock %}

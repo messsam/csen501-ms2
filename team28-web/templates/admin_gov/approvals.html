@@ -2,7 +2,6 @@
 {% import "admin_gov/_ui.html" as ui %}
 {% block title %}Businesses awaiting approval{% endblock %}
 {% block content %}
-{{ ui.business_nav("approvals", pending_count) }}
 {{ ui.heading("Businesses awaiting approval",
               "Approve a business to let customers order from it, or reject it. A rejected business can't be approved later: its partner has to register it again.") }}
 {% if not is_super %}

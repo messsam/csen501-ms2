@@ -1,0 +1,158 @@
+{#- Animated illustrations, drawn in SVG so they stay sharp, weigh almost nothing and need no
+    internet. Import with: {% import "_art.html" as art %}. All are decoration (aria-hidden):
+    the text around them carries the meaning. The motion comes from _theme.html's ld-* classes
+    and SVG <animateMotion>; prefers-reduced-motion stops the CSS ones, and base.html pauses
+    both while an illustration is off-screen. -#}
+
+{# A delivery scooter with its rider and a gold box, facing right. Put it inside an <svg>. #}
+{% macro scooter_shape() -%}
+<g>
+  {# delivery box #}
+  <rect x="-30" y="-34" width="20" height="17" rx="3.5" fill="#f8c54a"/>
+  <rect x="-30" y="-27.5" width="20" height="3" fill="#eaa92a"/>
+  {# rider #}
+  <path d="M-8 -22 C-8 -30 -3 -35 2 -35 L6 -35 L10 -22 Z" fill="#5b45ea"/>
+  <circle cx="4" cy="-41" r="6" fill="#362a84"/>
+  <path d="M5 -44 h6 a3 3 0 010 6 h-6 z" fill="#adb1ff"/>
+  <path d="M6 -31 L15 -25" stroke="#5b45ea" stroke-width="4" stroke-linecap="round"/>
+  {# body and deck #}
+  <path d="M-26 -14 C-26 -20 -20 -22 -14 -22 L8 -22 L12 -14 Z" fill="#6e62f6"/>
+  <path d="M-14 -10 H14" stroke="#362a84" stroke-width="4" stroke-linecap="round"/>
+  <path d="M12 -14 L18 -30 M14 -31 h8" stroke="#362a84" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M18 -30 L24 -6" stroke="#362a84" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="21" cy="-24" r="2.4" fill="#fcd97a"/>
+  {# wheels #}
+  <g class="ld-spin"><circle cx="-20" cy="-6" r="7.5" fill="#20184d"/><circle cx="-20" cy="-6" r="3" fill="#e6e8ff"/><path d="M-20 -12 V0" stroke="#8a85fc" stroke-width="1.2"/></g>
+  <g class="ld-spin"><circle cx="24" cy="-6" r="7.5" fill="#20184d"/><circle cx="24" cy="-6" r="3" fill="#e6e8ff"/><path d="M24 -12 V0" stroke="#8a85fc" stroke-width="1.2"/></g>
+</g>
+{%- endmacro %}
+
+{# A little map: a store pin, a home pin, the dashed route between them and a scooter riding it. #}
+{% macro route_map(cls="w-full", dur="7s", uid="rm") -%}
+<svg viewBox="0 0 320 200" class="{{ cls }}" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="{{ uid }}-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f3ff"/><stop offset="1" stop-color="#fff8e6"/></linearGradient>
+  </defs>
+  <rect width="320" height="200" rx="22" fill="url(#{{ uid }}-bg)"/>
+  {# streets and blocks #}
+  <g stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".95">
+    <path d="M-10 60 H330"/><path d="M-10 150 H330"/><path d="M90 -10 V210"/><path d="M220 -10 V210"/>
+  </g>
+  <g fill="#e6e8ff"><rect x="18" y="78" width="56" height="56" rx="8"/><rect x="106" y="10" width="98" height="36" rx="8"/><rect x="236" y="78" width="66" height="56" rx="8"/><rect x="106" y="166" width="98" height="30" rx="8"/></g>
+  <g fill="#d0d3ff"><rect x="114" y="78" width="38" height="56" rx="8"/><rect x="160" y="78" width="44" height="26" rx="8"/></g>
+  <circle cx="182" cy="122" r="12" fill="#bbf7d0"/><circle cx="196" cy="114" r="8" fill="#86efac"/>
+  {# route #}
+  <path id="{{ uid }}-route" d="M48 60 C 48 60, 90 60, 90 100 S 150 150, 220 150 S 268 110, 268 60" stroke="#5b45ea" stroke-width="4" stroke-linecap="round" class="ld-dash-run" opacity=".85"/>
+  {# store pin #}
+  <g transform="translate(48 60)">
+    <circle r="16" fill="#6e62f6" opacity=".25" class="ld-ping" style="transform-box: fill-box; transform-origin: center"/>
+    <circle r="11" fill="#5b45ea"/>
+    <path d="M-5 -2 h10 v6 h-10z M-6 -2 l2 -4 h8 l2 4" fill="#fff"/>
+  </g>
+  {# home pin #}
+  <g transform="translate(268 60)">
+    <circle r="16" fill="#f8c54a" opacity=".35" class="ld-ping" style="transform-box: fill-box; transform-origin: center; animation-delay: 1s"/>
+    <path d="M0 14 C-10 4 -12 -2 -12 -6 a12 12 0 0124 0 c0 4 -2 10 -12 20z" fill="#eaa92a"/>
+    <path d="M-5 -4 L0 -9 L5 -4 V2 H-5 Z" fill="#fff"/>
+  </g>
+  {# the scooter rides the route and turns with it #}
+  <g>
+    <g transform="scale(.62)">
+      <g class="ld-bob">{{ scooter_shape() }}</g>
+    </g>
+    <animateMotion dur="{{ dur }}" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .55 1">
+      <mpath href="#{{ uid }}-route"/>
+    </animateMotion>
+  </g>
+</svg>
+{%- endmacro %}
+
+{# A bowl of food with steam rising. #}
+{% macro steaming_bowl(cls="h-24 w-24") -%}
+<svg viewBox="0 0 120 120" class="{{ cls }}" fill="none" aria-hidden="true">
+  <circle cx="60" cy="64" r="52" fill="#f2f3ff"/>
+  <g stroke="#8a85fc" stroke-width="4" stroke-linecap="round">
+    <path class="ld-steam" d="M44 40 c-6 -8 6 -12 0 -20"/>
+    <path class="ld-steam" style="animation-delay: .9s" d="M60 36 c-6 -8 6 -12 0 -20"/>
+    <path class="ld-steam" style="animation-delay: 1.8s" d="M76 40 c-6 -8 6 -12 0 -20"/>
+  </g>
+  <ellipse cx="60" cy="62" rx="38" ry="9" fill="#fcd97a"/>
+  <circle cx="46" cy="59" r="5" fill="#f87171"/><circle cx="62" cy="57" r="4.5" fill="#4ade80"/><circle cx="74" cy="61" r="4" fill="#fb923c"/>
+  <path d="M22 62 h76 c0 22 -16 36 -38 36 s-38 -14 -38 -36z" fill="#5b45ea"/>
+  <path d="M30 70 h60" stroke="#8a85fc" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+  <rect x="44" y="96" width="32" height="6" rx="3" fill="#362a84"/>
+</svg>
+{%- endmacro %}
+
+{# A storefront with a striped awning and a sign that blinks "open". #}
+{% macro storefront(cls="h-24 w-24") -%}
+<svg viewBox="0 0 120 120" class="{{ cls }}" fill="none" aria-hidden="true">
+  <circle cx="60" cy="64" r="52" fill="#fff8e6"/>
+  <rect x="26" y="46" width="68" height="50" rx="4" fill="#ffffff" stroke="#d0d3ff" stroke-width="2"/>
+  <path d="M22 32 h76 l-4 16 h-68z" fill="#5b45ea"/>
+  <g fill="#f8c54a"><path d="M33 32 h11 l-2 16 h-11z"/><path d="M55 32 h11 l-1 16 h-11z"/><path d="M77 32 h11 l1 16 h-11z"/></g>
+  <path d="M22 48 q8.5 8 17 0 q8.5 8 17 0 q8.5 8 17 0 q8.5 8 17 0 q4 4 8 0" fill="#362a84" opacity=".9"/>
+  <rect x="34" y="62" width="22" height="34" rx="3" fill="#6e62f6"/>
+  <circle cx="51" cy="80" r="1.8" fill="#fcd97a"/>
+  <rect x="62" y="62" width="24" height="16" rx="3" fill="#e6e8ff"/>
+  <rect x="64" y="84" width="20" height="7" rx="3.5" fill="#10b981" class="ld-blink"/>
+  <path d="M18 96 h84" stroke="#362a84" stroke-width="3" stroke-linecap="round"/>
+</svg>
+{%- endmacro %}
+
+{# A scooter riding in place on a dashed road (for "track it to your door"). #}
+{% macro scooter_ride(cls="h-24 w-24") -%}
+<svg viewBox="0 0 120 120" class="{{ cls }}" fill="none" aria-hidden="true">
+  <circle cx="60" cy="64" r="52" fill="#ecfdf5"/>
+  <path d="M8 98 H112" stroke="#a7f3d0" stroke-width="4" stroke-linecap="round" class="ld-dash-run"/>
+  <g stroke="#6ee7b7" stroke-width="3" stroke-linecap="round" class="ld-blink"><path d="M12 62 h14"/><path d="M6 74 h18"/><path d="M14 86 h10"/></g>
+  <g transform="translate(62 98)"><g class="ld-bob">{{ scooter_shape() }}</g></g>
+</svg>
+{%- endmacro %}
+
+{# A pin over a dashed circle, for "add your address first". #}
+{% macro address_pin(cls="h-28 w-28") -%}
+<svg viewBox="0 0 120 120" class="{{ cls }}" fill="none" aria-hidden="true">
+  <ellipse cx="60" cy="96" rx="30" ry="8" fill="#e6e8ff"/>
+  <ellipse cx="60" cy="96" rx="44" ry="13" stroke="#adb1ff" stroke-width="2" stroke-dasharray="5 6" class="ld-dash-run"/>
+  <g class="ld-float">
+    <path d="M60 92 C42 72 36 60 36 48 a24 24 0 0148 0 c0 12 -6 24 -24 44z" fill="#5b45ea"/>
+    <circle cx="60" cy="48" r="9" fill="#fff"/><circle cx="60" cy="48" r="4" fill="#f8c54a"/>
+  </g>
+</svg>
+{%- endmacro %}
+
+{# A phone showing an order moving through Placed, Assigned, Picked Up, Delivered on a loop.
+   The steps light up one after another with CSS animation delays. #}
+{% macro tracking_phone(cls="") -%}
+<div class="{{ cls }} relative mx-auto w-[260px] rounded-[2.4rem] bg-slate-900 p-2.5 shadow-2xl shadow-indigo-900/30 ring-1 ring-slate-800" aria-hidden="true">
+  <div class="absolute left-1/2 top-2.5 z-10 h-5 w-24 -translate-x-1/2 rounded-b-2xl bg-slate-900"></div>
+  <div class="overflow-hidden rounded-[1.9rem] bg-white">
+    <div class="bg-gradient-to-br from-indigo-600 to-violet-600 px-5 pb-5 pt-9 text-white">
+      <p class="text-[11px] font-medium uppercase tracking-wider text-indigo-200">Your order</p>
+      <p class="mt-1 text-lg font-bold">Arriving soon</p>
+      <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20"><div class="h-full rounded-full bg-gold-400" style="animation: ld-progress 8s var(--ld-ease-in-out) infinite"></div></div>
+    </div>
+    <div class="px-3 pt-3">{{ route_map("w-full rounded-2xl", "8s", "phone") }}</div>
+    <ol class="space-y-3 px-5 py-4 text-[13px]">
+      {% for label, sub in [("Placed", "We sent it to the kitchen"), ("Assigned", "A rider is on the way to the shop"), ("Picked Up", "Your order is on its way"), ("Delivered", "Enjoy!")] %}
+        <li class="flex items-center gap-3">
+          <span class="ld-track-dot flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-white" style="--i: {{ loop.index0 }}">
+            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span><span class="block font-semibold text-slate-800">{{ label }}</span><span class="block text-[11px] text-slate-500">{{ sub }}</span></span>
+        </li>
+      {% endfor %}
+    </ol>
+  </div>
+</div>
+<style>
+  /* Each dot pops and fills with indigo in turn. The fill is a layer that fades in (opacity), so
+     the loop never repaints, as animating background-color would. */
+  @keyframes ld-track-pop { 0%, 8% { transform: scale(1); } 12% { transform: scale(1.18); } 18%, 100% { transform: scale(1); } }
+  @keyframes ld-track-fill { 0%, 8% { opacity: 0; } 12%, 92% { opacity: 1; } 100% { opacity: 0; } }
+  .ld-track-dot { position: relative; isolation: isolate; animation: ld-track-pop 8s var(--ld-ease-out) infinite; animation-delay: calc(var(--i) * 2s - .8s); }
+  .ld-track-dot::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #5b45ea; opacity: 0;
+                          animation: ld-track-fill 8s var(--ld-ease-out) infinite; animation-delay: calc(var(--i) * 2s - .8s); }
+</style>
+{%- endmacro %}

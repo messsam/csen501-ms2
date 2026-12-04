@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% import "customer_cart/_macros.html" as ui %}
 {% import "customer_orders/_macros.html" as co %}
-{% block title %}Please try again · LocalDeliver{% endblock %}
+{% block title %}Please try again{% endblock %}
 {% block content %}
-{{ co.menu(tab, cart_units) }}
 <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-12 text-center">
   <span class="mx-auto inline-flex rounded-full bg-amber-50 p-3 text-amber-600">{{ ui.icon("warning", "w-6 h-6") }}</span>
   <p class="mt-3 text-lg font-semibold text-slate-900">We couldn't load this page</p>

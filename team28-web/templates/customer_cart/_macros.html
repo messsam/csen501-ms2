@@ -33,29 +33,6 @@
 </svg>
 {%- endmacro %}
 
-{# Section tabs shown at the top of every 3.5 page. `tab` is set by the route. #}
-{% macro tabs(tab, cart_units) %}
-{% set items = [
-  ("home", "/customer", "Overview", "home"),
-  ("cart", "/customer/cart", "Cart", "cart"),
-  ("addresses", "/customer/addresses", "Addresses", "pin"),
-  ("cards", "/customer/cards", "Cards", "card"),
-] %}
-<nav class="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Account sections">
-  {% for key, href, label, ico in items %}
-    <a href="{{ href }}"
-       class="flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition
-              {% if tab == key %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-600 hover:bg-slate-100 hover:text-slate-900{% endif %}"
-       {% if tab == key %}aria-current="page"{% endif %}>
-      {{ icon(ico, "w-4 h-4") }} {{ label }}
-      {% if key == "cart" and cart_units %}
-        <span class="rounded-full px-2 py-0.5 text-xs font-semibold {% if tab == key %}bg-white/20 text-white{% else %}bg-indigo-100 text-indigo-700{% endif %}">{{ cart_units }}</span>
-      {% endif %}
-    </a>
-  {% endfor %}
-</nav>
-{% endmacro %}
-
 {# Page heading with an optional line under it. #}
 {% macro heading(title, subtitle=None) %}
 <div class="mb-6">

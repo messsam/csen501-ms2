@@ -35,7 +35,11 @@ def require_role(required_role: str):
     def dependency(request: Request) -> dict:
         user = get_current_user(request)
         if not user:
-            raise AuthRedirectException("/", "Please sign in first to view that page.")
+            # Remember the page, so signing in opens it (routes/auth.py, only for the right role).
+            if request.method == "GET":
+                query = f"?{request.url.query}" if request.url.query else ""
+                request.session["after_login"] = request.url.path + query
+            raise AuthRedirectException("/login", "Please sign in first to view that page.")
         if user.get("role") != required_role:
             raise AuthRedirectException(
                 home_url_for(user.get("role", "")),

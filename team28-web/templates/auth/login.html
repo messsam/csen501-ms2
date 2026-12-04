@@ -1,0 +1,45 @@
+{% extends "auth/_layout.html" %}
+{% import "auth/_forms.html" as f %}
+{% import "_icons.html" as ic %}
+{% block title %}Sign in{% endblock %}
+{% set panel_eyebrow = "Welcome back" %}
+{% set panel_title = "Your favourites are a few taps away." %}
+{% set panel_text = "Customers, partners, riders and admins all sign in here: we open the right home page for your account." %}
+
+{#- Sign in (3.1.c, 3.2.a, 3.4.a, 3.4.e, 3.5.a): username and password only. The server finds the
+    account type with the four login functions (routes/auth.py). -#}
+{% block form %}
+<div data-reveal>
+  <span class="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-100">
+    {{ ic.icon("lock", "h-3.5 w-3.5", "2") }} Secure sign in
+  </span>
+  <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Welcome back</h1>
+  <p class="mt-2 text-slate-500">Sign in with the username and password you chose when you signed up.</p>
+</div>
+
+<form method="post" action="/login" class="mt-8 space-y-5" data-reveal style="--d: .08s">
+  {{ f.field("Username", "username", username, required=True, maxlength=30, autocomplete="username", icon="user",
+             placeholder="e.g. ahmed.salem", autofocus=not username) }}
+  {{ f.field("Password", "password", "", type="password", required=True, maxlength=30, autocomplete="current-password",
+             icon="lock", autofocus=username|length > 0) }}
+  <div class="pt-1">{{ f.submit("Sign in") }}</div>
+</form>
+
+<div class="mt-8" data-reveal style="--d: .16s">
+  <div class="relative text-center text-xs font-medium uppercase tracking-wider text-slate-400">
+    <span class="absolute inset-x-0 top-1/2 h-px bg-slate-200" aria-hidden="true"></span>
+    <span class="relative bg-slate-50 px-3">New to Node?</span>
+  </div>
+  <a href="/signup" class="group mt-5 flex items-center justify-between gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-indigo-200">
+    <span class="flex items-center gap-3">
+      <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 to-gold-500 text-indigo-950">{{ ic.icon("sparkles", "h-5 w-5", "1.8") }}</span>
+      <span>
+        <span class="block text-sm font-bold text-slate-900">Don't have an account? Sign up</span>
+        <span class="block text-xs text-slate-500">As a customer, a partner business or a rider</span>
+      </span>
+    </span>
+    <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-indigo-500">{{ ic.icon("arrow", "h-5 w-5", "2") }}</span>
+  </a>
+  <p class="mt-5 text-center text-xs text-slate-400">Admins sign in here too. Admin accounts are created by a Super Admin.</p>
+</div>
+{% endblock %}

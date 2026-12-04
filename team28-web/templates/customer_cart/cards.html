@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% import "customer_cart/_macros.html" as ui %}
-{% block title %}My cards · LocalDeliver{% endblock %}
+{% block title %}My cards{% endblock %}
 {% block content %}
-{{ ui.tabs(tab, cart_units) }}
 {{ ui.heading("Payment cards", "Save a card to pay with it at checkout. Only the last 4 digits are ever shown.") }}
 
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">

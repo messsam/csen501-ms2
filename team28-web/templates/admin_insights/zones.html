@@ -2,7 +2,6 @@
 {% import "admin_gov/_ui.html" as ui %}
 {% block title %}Zones{% endblock %}
 {% block content %}
-{{ ui.insights_nav("zones") }}
 {{ ui.heading("Zones", "Every zone the platform delivers in. Each business in an order pays its zone's delivery fee once."
               ~ (" As a Super Admin you can create zones and change fees." if is_super else "")) }}
 

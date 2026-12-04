@@ -1,8 +1,10 @@
 """
 Spec 3.5: customer account, cart and checkout.
 
-Pages: the customer home (/customer), addresses, cards, cart, checkout and the order-placed
-page. Every change calls the Milestone 2 procedure the spec names under "Uses". This module
+Pages: the customer home (/customer: what delivers to the active address), addresses, cards,
+cart, checkout and the order-placed page, plus two pages of the customer menu that read only:
+Insights (/customer/insights, spending from the order history) and Account (/customer/account).
+Every change calls the Milestone 2 procedure the spec names under "Uses". This module
 only checks the input format, makes sure every ID belongs to the signed-in customer (the cart
 procedures don't check that themselves) and turns each return code into a message.
 
@@ -11,7 +13,7 @@ templates/customer_cart/_add_to_cart.html.
 """
 import calendar
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -186,17 +188,144 @@ def _cart_issues(cart: dict | None, profile: dict | None) -> list[dict]:
 # 3.5.a Home
 # ---------------------------------------------------------------------------------------------
 
+def _greeting() -> str:
+    hour = datetime.now().hour
+    return "Good morning" if 5 <= hour < 12 else "Good afternoon" if 12 <= hour < 17 else "Good evening"
+
+
 @router.get("")
 def customer_home(request: Request, user: dict = Depends(require_customer)):
+    """The customer's first page: what delivers to the active address, like a delivery app's
+    home. Businesses in the active zone, dishes picked for the customer (Recommended_Products),
+    deals and best sellers from those businesses, orders on their way, and usable vouchers.
+    Everything comes from given objects; Python only combines their rows by ID (rule 2)."""
     customer_id = user["user_id"]
+    profile = _profile(customer_id)
+    has_address = bool(profile and profile["active_address_id"])
+    orders = query_all("SELECT * FROM dbo.My_Order_History(?) ORDER BY order_date DESC", (customer_id,))
+    page = {
+        "profile": profile,
+        "has_address": has_address,
+        "greeting": _greeting(),
+        "cart": _load_cart(customer_id),
+        "vouchers": query_all("SELECT * FROM dbo.h_MyVouchers(?) ORDER BY expiry_date", (customer_id,)),
+        "live_orders": [o for o in orders if o["status"] in ("Placed", "In Progress")][:2],
+        "categories": query_all("SELECT * FROM dbo.h28_ProductCategories ORDER BY business_count DESC, category"),
+        "zones": _zones(),
+        "nearby": [], "picked": [], "deals": [], "best_sellers": [], "fee": None, "favorite_ids": set(),
+    }
+    if not has_address:
+        return _render(request, "home.html", user, **page)
+
+    page["fee"] = next((z["delivery_fee"] for z in page["zones"] if z["zone_id"] == profile["active_zone_id"]), None)
+    ratings = {r["business_id"]: r for r in query_all("SELECT * FROM dbo.BusinessRatingsSummary")}
+    nearby = query_all("SELECT * FROM dbo.h28_ActiveBusinessCards WHERE zone_name = ? ORDER BY business_name",
+                       (profile["active_zone"],))
+    for business in nearby:
+        rating = ratings.get(business["business_id"], {})
+        business.update(avg_rating=rating.get("avg_rating"), ratings_count=rating.get("ratings_count") or 0)
+    # Open ones first, then the best rated.
+    nearby.sort(key=lambda b: (not b["is_open_now"], b["avg_rating"] is None, -(b["avg_rating"] or 0)))
+    page["nearby"] = nearby
+    page["favorite_ids"] = {r["business_id"] for r in
+                            query_all("SELECT business_id FROM dbo.h28_MyFavoriteBusinesses(?)", (customer_id,))}
+
+    # The available products of the businesses that deliver here, by product_id.
+    products = {}
+    for business in nearby:
+        for product in query_all("SELECT * FROM dbo.h_BusinessProducts(?)", (business["business_id"],)):
+            products[product["product_id"]] = {**product, "business_id": business["business_id"],
+                                               "business_name": business["business_name"]}
+    page["deals"] = sorted((p for p in products.values() if p["discount_amount"]),
+                           key=lambda p: -p["discount_amount"])[:8]
+    page["best_sellers"] = [{**products[row["product_id"]], "units_sold": row["units_sold"]}
+                            for row in query_all("SELECT * FROM dbo.TopSellingProducts ORDER BY units_sold DESC")
+                            if row["product_id"] in products][:8]
+    # Recommended_Products keeps its own order (best first); only products we can show and add.
+    page["picked"] = [products[row["product_id"]]
+                      for row in query_all("SELECT * FROM dbo.Recommended_Products(?)", (customer_id,))
+                      if row["product_id"] in products]
+    return _render(request, "home.html", user, **page)
+
+
+# ---------------------------------------------------------------------------------------------
+# Insights and account (extra pages of the customer menu; no spec requirement of their own)
+# ---------------------------------------------------------------------------------------------
+
+@router.get("/insights")
+def customer_insights(request: Request, user: dict = Depends(require_customer)):
+    """Where my money goes: totals, months, businesses and payment methods, added up from
+    My_Order_History and h_OrderSubOrders (the order history the spec gives in 3.6.c)."""
+    customer_id = user["user_id"]
+    orders = query_all("SELECT * FROM dbo.My_Order_History(?) ORDER BY order_date", (customer_id,))
+    kept = [o for o in orders if o["status"] != "Cancelled"]
+    zero = Decimal("0")
+
+    # Money actually paid: each order's total minus what was refunded on it.
+    paid = sum((o["total_amount"] - (o["refunded_amount"] or zero) for o in orders), zero)
+    saved = sum((o["discount_amount"] or zero for o in kept), zero)
+    refunded = sum((o["refunded_amount"] or zero for o in orders if o["payment_method"] in ("Card", "Wallet")), zero)
+
+    # By month: the last six months that end with the newest order's month.
+    months = []
+    if orders:
+        last = orders[-1]["order_date"]
+        year, month = last.year, last.month
+        for _ in range(6):
+            months.insert(0, (year, month))
+            year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    by_month = [{
+        "label": date(y, m, 1).strftime("%b"),
+        "full": date(y, m, 1).strftime("%B %Y"),
+        "amount": sum((o["total_amount"] - (o["refunded_amount"] or zero)
+                       for o in orders if (o["order_date"].year, o["order_date"].month) == (y, m)), zero),
+        "orders": sum(1 for o in kept if (o["order_date"].year, o["order_date"].month) == (y, m)),
+    } for y, m in months]
+
+    # By business: the parts that weren't cancelled (items and that part's delivery fee).
+    businesses: dict[int, dict] = {}
+    fees = zero
+    for order in kept:
+        for part in query_all("SELECT * FROM dbo.h_OrderSubOrders(?)", (order["order_id"],)):
+            if part["status"] == "Cancelled":
+                continue
+            entry = businesses.setdefault(part["business_id"], {
+                "business_id": part["business_id"], "business_name": part["business_name"],
+                "amount": zero, "parts": 0})
+            entry["amount"] += part["total_price"]
+            entry["parts"] += 1
+            fees += part["delivery_fee"] or zero
+    by_business = sorted(businesses.values(), key=lambda b: -b["amount"])
+
+    by_method = {}
+    for order in kept:
+        by_method[order["payment_method"]] = by_method.get(order["payment_method"], zero) + order["total_amount"]
+    by_status = {}
+    for order in orders:
+        by_status[order["status"]] = by_status.get(order["status"], 0) + 1
+
     return _render(
-        request, "home.html", user,
-        tab="home",
+        request, "insights.html", user,
+        orders=orders, order_count=len(kept), paid=paid, saved=saved, refunded=refunded, fees=fees,
+        average=(sum((o["total_amount"] for o in kept), zero) / len(kept)) if kept else zero,
+        by_month=by_month, by_business=by_business, by_method=by_method, by_status=by_status,
+    )
+
+
+@router.get("/account")
+def customer_account(request: Request, user: dict = Depends(require_customer)):
+    """My account at a glance: wallet, vouchers, addresses and cards, with links to manage them."""
+    customer_id = user["user_id"]
+    orders = query_all("SELECT order_id, status FROM dbo.My_Order_History(?)", (customer_id,))
+    return _render(
+        request, "account.html", user,
         profile=_profile(customer_id),
-        cart=_load_cart(customer_id),
         vouchers=query_all("SELECT * FROM dbo.h_MyVouchers(?) ORDER BY expiry_date", (customer_id,)),
-        address_count=len(query_all("SELECT address_id FROM dbo.h_MyAddresses(?)", (customer_id,))),
-        card_count=len(query_all("SELECT card_id FROM dbo.h_MyCards(?)", (customer_id,))),
+        addresses=query_all("SELECT * FROM dbo.h_MyAddresses(?) ORDER BY is_active DESC, address_id", (customer_id,)),
+        cards=query_all("SELECT * FROM dbo.h_MyCards(?) ORDER BY expiration_date", (customer_id,)),
+        order_count=len(orders),
+        favorite_count=len(query_all("SELECT product_id FROM dbo.My_Favorites(?)", (customer_id,)))
+        + len(query_all("SELECT business_id FROM dbo.h28_MyFavoriteBusinesses(?)", (customer_id,))),
     )
 
 
@@ -308,8 +437,13 @@ def delete_address(request: Request, address_id: str = Form(""), user: dict = De
     message = get_error_message(rc, {
         -1: ADDRESS_GONE,
         -3: ADDRESS_GONE,
-        -4: f'"{address["description"]}" can\'t be deleted because a cart or an order was made for it. '
-            "You can edit it instead.",
+        # -4: the procedure refuses once any cart exists for the address (any status, even empty),
+        # and no procedure removes carts. The Cart page shows only the active address's cart,
+        # so say where to find it.
+        -4: f'"{address["description"]}" can\'t be deleted because it has a cart, and an address '
+            "that has a cart (even an empty one, or one already ordered) is kept for your orders. "
+            f'To see that cart, choose "Deliver here" on "{address["description"]}". '
+            "You can edit the address instead.",
     })
     return _redirect(request, "/customer/addresses", message, "error")
 

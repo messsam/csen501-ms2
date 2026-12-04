@@ -1,50 +1,75 @@
 {% extends "base.html" %}
 {% import "partner_rider/_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% import "_art.html" as art %}
 {% block title %}My deliveries{% endblock %}
 {% block content %}
-{% include "partner_rider/_rider_tabs.html" %}
-<h1 class="text-2xl font-bold tracking-tight text-slate-900">My deliveries</h1>
+{#- 3.4.f: one job card per active delivery, phone first: where to pick up and where to drop off,
+    the progress stepper and one big button for the next step (same forms and confirm as before). -#}
+<div class="flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">My deliveries</h1>
+    {% if deliveries %}<p class="mt-1 text-sm text-slate-500">{{ deliveries|length }} active, oldest first.</p>{% endif %}
+  </div>
+</div>
 
 {% if not deliveries %}
-  <div class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-    You have no active deliveries.
-    {% if profile and not profile.is_available %}You are unavailable, so you won't get new ones. <a href="/rider" class="font-medium text-indigo-600">Go available</a>.{% else %}New orders in your zone are assigned to you automatically.{% endif %}
+  <div class="mt-6 rounded-3xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+    <div class="mx-auto w-fit">{{ art.scooter_ride("h-28 w-28") }}</div>
+    <p class="mt-3 text-lg font-bold text-slate-900">No active deliveries</p>
+    <p class="mt-1 text-sm text-slate-600">
+      {% if profile and not profile.is_available %}You are unavailable, so you won't get new ones. <a href="/rider" class="font-semibold text-indigo-600 hover:text-indigo-800">Go available</a>.{% else %}New orders in your zone are assigned to you automatically.{% endif %}
+    </p>
   </div>
 {% endif %}
 
-<div class="mt-6 space-y-4">
+<div class="mt-6 grid items-start gap-5 lg:grid-cols-2">
   {% for d in deliveries %}
-    <div class="{{ ui.card }}">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 class="text-base font-semibold text-slate-900">{{ d.business_name }}</h2>
-          <p class="text-sm text-slate-500">Order #{{ d.order_id }} · assigned {{ d.assigned_at.strftime("%d %b %Y %H:%M") }}</p>
+    <article class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/70" data-reveal style="--d: {{ (loop.index0 % 2) * 0.06 }}s">
+      <div class="flex items-center gap-4 border-b border-slate-100 p-5">
+        <img src="{{ business_photo(None, d.business_name) }}" alt="" class="h-14 w-14 shrink-0 rounded-2xl object-cover">
+        <div class="min-w-0 flex-1">
+          <h2 class="truncate text-base font-bold text-slate-900">{{ d.business_name }}</h2>
+          <p class="text-xs text-slate-500">Order #{{ d.order_id }} · assigned {{ d.assigned_at.strftime("%d %b %Y, %H:%M") }}</p>
         </div>
         {{ ui.badge(d.status) }}
       </div>
 
-      <div class="mt-4">{{ ui.stepper(d.status) }}</div>
+      <div class="p-5">
+        <div class="rounded-2xl bg-slate-50 px-3 py-4">{{ ui.stepper(d.status) }}</div>
 
-      <dl class="mt-4 grid grid-cols-3 gap-y-2 text-sm">
-        <dt class="text-slate-500">Customer</dt><dd class="col-span-2">{{ d.customer_name }}</dd>
-        <dt class="text-slate-500">Deliver to</dt><dd class="col-span-2">{{ d.address_description }} ({{ d.zone_name }})</dd>
-      </dl>
+        {# Pick up here, drop off there #}
+        <ol class="relative mt-5 space-y-5 pl-9">
+          <span class="absolute bottom-3 left-[0.9rem] top-3 w-0.5 bg-gradient-to-b from-indigo-500 to-emerald-500" aria-hidden="true"></span>
+          <li class="relative">
+            <span class="absolute -left-9 top-0 flex h-7 w-7 items-center justify-center rounded-full {{ 'bg-indigo-600 text-white' if d.status == 'Assigned' else 'bg-indigo-100 text-indigo-600' }}">{{ ic.icon("store", "h-4 w-4", "2") }}</span>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pick up</p>
+            <p class="font-semibold text-slate-900">{{ d.business_name }}</p>
+          </li>
+          <li class="relative">
+            <span class="absolute -left-9 top-0 flex h-7 w-7 items-center justify-center rounded-full {{ 'bg-emerald-600 text-white' if d.status == 'Picked Up' else 'bg-emerald-100 text-emerald-700' }}">{{ ic.icon("pin", "h-4 w-4", "2") }}</span>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Drop off</p>
+            <p class="font-semibold text-slate-900">{{ d.customer_name }}</p>
+            <p class="text-sm text-slate-600">{{ d.address_description }} ({{ d.zone_name }})</p>
+          </li>
+        </ol>
 
-      <div class="mt-5">
-        {% if d.status == "Assigned" %}
-          <form method="post" action="/rider/deliveries/pickup">
-            <input type="hidden" name="delivery_id" value="{{ d.delivery_id }}">
-            <button type="submit" class="{{ ui.btn }}">Mark as picked up</button>
-          </form>
-        {% elif d.status == "Picked Up" %}
-          <form method="post" action="/rider/deliveries/deliver"
-                onsubmit='return confirmAction(event, "Mark as delivered?", {{ ("Confirm that you handed the order from " ~ d.business_name ~ " to " ~ d.customer_name ~ ". This can not be undone.")|tojson }})'>
-            <input type="hidden" name="delivery_id" value="{{ d.delivery_id }}">
-            <button type="submit" class="{{ ui.btn }}">Mark as delivered</button>
-          </form>
-        {% endif %}
+        <div class="mt-6">
+          {% if d.status == "Assigned" %}
+            <form method="post" action="/rider/deliveries/pickup">
+              <input type="hidden" name="delivery_id" value="{{ d.delivery_id }}">
+              <button type="submit" class="w-full py-3.5 text-base {{ ui.btn }}">{{ ic.icon("bag", "h-5 w-5", "2") }} Mark as picked up</button>
+            </form>
+          {% elif d.status == "Picked Up" %}
+            <form method="post" action="/rider/deliveries/deliver"
+                  onsubmit='return confirmAction(event, "Mark as delivered?", {{ ("Confirm that you handed the order from " ~ d.business_name ~ " to " ~ d.customer_name ~ ". This can not be undone.")|tojson }})'>
+              <input type="hidden" name="delivery_id" value="{{ d.delivery_id }}">
+              <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-emerald-700">{{ ic.icon("check-circle", "h-5 w-5", "2") }} Mark as delivered</button>
+            </form>
+          {% endif %}
+        </div>
       </div>
-    </div>
+    </article>
   {% endfor %}
 </div>
 {% endblock %}

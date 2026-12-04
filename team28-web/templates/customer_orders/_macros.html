@@ -2,30 +2,6 @@
    Icons, money, headings and hours come from section 3.5: {% import "customer_cart/_macros.html" as ui %} #}
 {% import "customer_cart/_macros.html" as ui %}
 
-{# Menu shown at the top of every 3.6 page. `active` is "browse", "favorites" or "orders". #}
-{% macro menu(active, cart_units=0) %}
-{% set items = [
-  ("home", "/customer", "Overview", "home"),
-  ("browse", "/customer/browse", "Find businesses", "search"),
-  ("favorites", "/customer/browse/favorites", "Favorites", "heart"),
-  ("orders", "/customer/browse/orders", "My orders", "truck"),
-  ("cart", "/customer/cart", "Cart", "cart"),
-] %}
-<nav class="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Browse and orders">
-  {% for key, href, label, ico in items %}
-    <a href="{{ href }}"
-       class="flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition
-              {% if active == key %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-600 hover:bg-slate-100 hover:text-slate-900{% endif %}"
-       {% if active == key %}aria-current="page"{% endif %}>
-      {{ ui.icon(ico, "w-4 h-4") }} {{ label }}
-      {% if key == "cart" and cart_units %}
-        <span class="rounded-full px-2 py-0.5 text-xs font-semibold {% if active == key %}bg-white/20 text-white{% else %}bg-indigo-100 text-indigo-700{% endif %}">{{ cart_units }}</span>
-      {% endif %}
-    </a>
-  {% endfor %}
-</nav>
-{% endmacro %}
-
 {# Extra icons not in customer_cart/_macros.html. #}
 {% macro extra_icon(name, cls="w-5 h-5") -%}
 {% set paths = {

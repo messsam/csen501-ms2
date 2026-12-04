@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% import "customer_cart/_macros.html" as ui %}
 {% import "customer_orders/_macros.html" as co %}
-{% block title %}Find a business · LocalDeliver{% endblock %}
+{% block title %}Find a business{% endblock %}
 {% block content %}
-{{ co.menu(tab, cart_units) }}
 {{ ui.heading("Find a business", "Search by name or browse by product category.") }}
 
 {% set here = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}

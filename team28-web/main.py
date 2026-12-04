@@ -21,6 +21,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
+import shell
 from auth_utils import AuthRedirectException, get_current_user, home_url_for, pop_flash, set_flash
 from routes import (
     auth,
@@ -46,6 +47,14 @@ app.add_middleware(
 
 # Absolute paths, so the app also starts when uvicorn is run from another folder.
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+# The app shell (sidebar, top bar) and the photos, available in every template (see shell.py).
+templates.env.globals.update(
+    shell_context=shell.shell_context,
+    business_photo=shell.business_photo,
+    business_kind=shell.business_kind,
+    product_photo=shell.product_photo,
+    home_url_for=home_url_for,
+)
 app.state.templates = templates
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 

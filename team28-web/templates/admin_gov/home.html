@@ -4,27 +4,34 @@
 {% block content %}
 {% set me = profile or {"admin_name": user.name, "role": user.admin_role, "zone_name": user.zone_name} %}
 
-{# 3.2.a: my name, my role and, for a Zone Admin, my zone #}
-<section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-  <div class="flex flex-wrap items-center justify-between gap-4">
-    <div class="flex min-w-0 items-center gap-4">
-      <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-lg font-bold text-white" aria-hidden="true">
+{# 3.2.a: my name, my role and, for a Zone Admin, my zone. Dark, like the admin sidebar. #}
+<section class="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 p-7 text-white shadow-xl shadow-indigo-950/20 sm:p-9">
+  <div class="ld-dots absolute inset-0 -z-10 opacity-30" aria-hidden="true"></div>
+  <div class="ld-drift ld-blob absolute -right-20 -top-24 -z-10 h-80 w-80 text-indigo-500/30" aria-hidden="true"></div>
+  <div class="ld-drift ld-blob absolute -bottom-32 left-1/3 -z-10 h-72 w-72 text-gold-400/15" style="animation-delay: -8s" aria-hidden="true"></div>
+  <div class="flex flex-wrap items-center justify-between gap-6">
+    <div class="flex min-w-0 items-center gap-5">
+      <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-300 to-gold-500 text-xl font-extrabold text-indigo-950 shadow-lg" aria-hidden="true">
         {{- me.admin_name.split()|map("first")|join|upper -}}
       </span>
       <div class="min-w-0">
-        <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">Admin home</p>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ me.admin_name }}</h1>
-        <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-          {{ ui.badge(me.role) }}
+        <p class="text-sm font-medium text-indigo-200">Welcome back</p>
+        <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{{ me.admin_name }}</h1>
+        <p class="mt-2 flex flex-wrap items-center gap-2 text-sm text-indigo-100">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-gold-300 ring-1 ring-inset ring-white/20">{{ ui.icon("shield", "h-3.5 w-3.5") }} {{ me.role }}</span>
           {% if me.role == "Zone Admin" %}
-            <span>You manage the <strong class="text-slate-900">{{ me.zone_name or "(no zone yet)" }}</strong> zone: its businesses and its customers.</span>
+            <span>You manage the <strong class="text-white">{{ me.zone_name or "(no zone yet)" }}</strong> zone: its businesses and its customers.</span>
           {% else %}
             <span>You manage every zone. Only Super Admins reinstate businesses, create admins and zones, and change delivery fees.</span>
           {% endif %}
         </p>
       </div>
     </div>
-    <a href="/admin/password" class="{{ ui.btn_light }}">{{ ui.icon("key", "h-4 w-4") }} Change password</a>
+    {% if my_pending %}
+      <a href="/admin/approvals" class="inline-flex shrink-0 items-center gap-2 rounded-full bg-gold-400 px-5 py-2.5 text-sm font-bold text-indigo-950 shadow-lg transition hover:bg-gold-300">
+        {{ ui.icon("badge", "h-4 w-4") }} {{ my_pending }} awaiting your approval
+      </a>
+    {% endif %}
   </div>
 </section>
 
@@ -79,29 +86,4 @@
   </div>
 </section>
 
-<section class="mt-8" aria-labelledby="shortcuts-title">
-  <h2 id="shortcuts-title" class="text-lg font-semibold text-slate-900">Everything you can do</h2>
-  <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-    {% set shortcuts = [
-      ("/admin/approvals", "badge", "Approve businesses", "Approve or reject new businesses"),
-      ("/admin/businesses", "store", "All businesses", "Filter by status and type; suspend" ~ (" or reinstate" if is_super else "")),
-      ("/admin/customers", "users", "Customers and blacklist", "Blacklist a customer, or lift your blacklist"),
-      ("/admin/vouchers", "ticket", "Vouchers", "Issue a voucher; see active vouchers"),
-      ("/admin/insights", "map", "Zones", "Delivery fees" ~ (", new zones" if is_super else " of every zone")),
-      ("/admin/insights/compare", "chart", "Compare zones", "Which zone is strongest?"),
-      ("/admin/insights/revenue", "cash", "Revenue of a day", "Where did the money come from?"),
-      ("/admin/insights/riders", "trophy", "Riders", "Who is best, who is falling behind?"),
-      ("/admin/insights/market", "bag", "Market", "What sells, what customers love"),
-    ] + ([("/admin/admins", "shield", "Admins", "Create admins; assign Zone Admins")] if is_super else []) %}
-    {% for href, ico, title, text in shortcuts %}
-      <a href="{{ href }}" class="group flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 hover:shadow-sm">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">{{ ui.icon(ico) }}</span>
-        <span class="min-w-0">
-          <span class="block text-sm font-semibold text-slate-900 group-hover:text-indigo-700">{{ title }}</span>
-          <span class="block text-xs text-slate-500">{{ text }}</span>
-        </span>
-      </a>
-    {% endfor %}
-  </div>
-</section>
 {% endblock %}

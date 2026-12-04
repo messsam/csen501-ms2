@@ -1,66 +1,125 @@
 {% extends "base.html" %}
 {% import "partner_rider/_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% import "_art.html" as art %}
 {% block title %}My business{% endblock %}
 {% block content %}
-{% include "partner_rider/_partner_tabs.html" %}
-<h1 class="text-2xl font-bold tracking-tight text-slate-900">My business</h1>
+{#- 3.4.a/b: the partner's business at a glance (photo, status, what the status means and what to
+    do next), its details and the update form; the registration form below when there is no
+    business yet or it was rejected. Forms, fields and routes are unchanged by the redesign. -#}
+<h1 class="sr-only">My business</h1>
 
 {% if business is none %}
-  <div class="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-6">
-    <h2 class="text-lg font-semibold text-indigo-900">Register your business</h2>
-    <p class="mt-1 text-sm text-indigo-800">Your business stays <b>Pending</b> until an admin approves it. After that customers can find it and you can add products.</p>
-  </div>
-{% else %}
-  {% set banner = {
-    "Pending": "border-amber-200 bg-amber-50 text-amber-900",
-    "Active": "border-emerald-200 bg-emerald-50 text-emerald-900",
-    "Suspended": "border-red-200 bg-red-50 text-red-900",
-    "Rejected": "border-slate-300 bg-slate-100 text-slate-800"} %}
-  <div class="mt-4 rounded-2xl border p-6 {{ banner.get(business.status, '') }}">
-    <div class="flex flex-wrap items-center gap-3">
-      <h2 class="text-lg font-semibold">{{ business.business_name }}</h2>
-      {{ ui.badge(business.status) }}
+  <section class="relative isolate grid items-center gap-8 overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-8 text-white shadow-xl shadow-indigo-900/20 sm:p-10 md:grid-cols-[1fr_auto]">
+    <div class="ld-dots absolute inset-0 -z-10 opacity-50" aria-hidden="true"></div>
+    <div class="ld-drift ld-blob absolute -right-20 -top-20 -z-10 h-72 w-72 text-gold-400/25" aria-hidden="true"></div>
+    <div>
+      <p class="text-sm font-semibold text-indigo-200">Welcome, {{ user.name.split()[0] }}</p>
+      <h2 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Open your business on Node</h2>
+      <p class="mt-3 max-w-xl text-indigo-100">Register it below. Your business stays <b class="text-white">Pending</b> until an admin approves it. After that, customers in your zone can find it and you can add products.</p>
+      <ol class="mt-6 grid gap-3 sm:grid-cols-3">
+        {% for n, title, text in [(1, "Register", "Fill in the form below."), (2, "Get approved", "An admin reviews your business."), (3, "Start selling", "Add products, take orders.")] %}
+          <li class="rounded-2xl bg-white/10 p-4 ring-1 ring-inset ring-white/20">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full {{ 'bg-gold-400 text-indigo-950' if n == 1 else 'bg-white/20' }} text-sm font-bold">{{ n }}</span>
+            <p class="mt-2 text-sm font-bold">{{ title }}</p>
+            <p class="text-xs text-indigo-200">{{ text }}</p>
+          </li>
+        {% endfor %}
+      </ol>
     </div>
-    <p class="mt-2 text-sm">
+    <div class="ld-float mx-auto hidden md:block">{{ art.storefront("h-48 w-48 drop-shadow-2xl") }}</div>
+  </section>
+{% else %}
+  {# The business, the way customers see it #}
+  <section class="relative isolate overflow-hidden rounded-[2rem] bg-slate-900 text-white shadow-xl shadow-slate-900/20">
+    <img src="{{ business_photo(business.business_id, business.business_name, business.business_type) }}" alt=""
+         class="ld-zoom absolute inset-0 -z-20 h-full w-full object-cover {{ 'grayscale' if business.status in ['Suspended', 'Rejected'] }}">
+    <div class="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-slate-950/20" aria-hidden="true"></div>
+    <div class="flex flex-col gap-6 p-7 sm:p-9 lg:flex-row lg:items-end lg:justify-between">
+      <div class="max-w-2xl">
+        <p class="text-sm font-semibold text-gold-300">
+          {{ business.business_type }} ·
+          {% if business.business_type == "Restaurant" %}{{ business.cuisine_type }}, {{ business.food_category }}{% else %}{{ business.pharmacy_type }}{% endif %}
+        </p>
+        <div class="mt-2 flex flex-wrap items-center gap-3">
+          <h2 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{{ business.business_name }}</h2>
+          {{ ui.badge(business.status) }}
+        </div>
+        {% if business.description %}<p class="mt-2 text-slate-200">{{ business.description }}</p>{% endif %}
+        <ul class="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
+          <li class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-inset ring-white/20">{{ ic.icon("pin", "h-4 w-4") }} {{ business.zone_name }}</li>
+          <li class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-inset ring-white/20">{{ ic.icon("clock", "h-4 w-4") }}
+            {% if business.opening_hour == business.closing_hour %}Open 24 hours{% else %}{{ business.opening_hour.strftime("%H:%M") }} to {{ business.closing_hour.strftime("%H:%M") }}{% endif %}</li>
+          <li class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-inset ring-white/20">{{ ic.icon("truck", "h-4 w-4") }} about {{ business.expected_delivery_time }} min</li>
+        </ul>
+      </div>
+      {% if business.status != "Rejected" %}
+        <div class="flex shrink-0 flex-wrap gap-2">
+          <a href="/partner/products" class="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-lg transition hover:bg-gold-300">{{ ic.icon("cube", "h-4 w-4") }} Products</a>
+          <a href="/partner/performance" class="inline-flex items-center gap-2 rounded-full bg-white/15 px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-inset ring-white/30 transition hover:bg-white/25">{{ ic.icon("chart", "h-4 w-4") }} Performance</a>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  {# What the status means, and what to do next #}
+  {% set tone = {
+    "Pending": ("bg-amber-50 ring-amber-200 text-amber-900", "bg-amber-100 text-amber-700", "clock"),
+    "Active": ("bg-emerald-50 ring-emerald-200 text-emerald-900", "bg-emerald-100 text-emerald-700", "check-circle"),
+    "Suspended": ("bg-red-50 ring-red-200 text-red-900", "bg-red-100 text-red-700", "ban"),
+    "Rejected": ("bg-slate-100 ring-slate-300 text-slate-800", "bg-slate-200 text-slate-600", "warning")}.get(business.status, ("bg-slate-50 ring-slate-200 text-slate-800", "bg-slate-100 text-slate-600", "info")) %}
+  <section class="mt-6 flex flex-col gap-5 rounded-3xl p-5 ring-1 ring-inset sm:flex-row sm:items-center sm:p-6 {{ tone[0] }}" data-reveal>
+    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl {{ tone[1] }}">{{ ic.icon(tone[2], "h-6 w-6", "1.8") }}</span>
+    <p class="flex-1 text-sm leading-relaxed">
       {% if business.status == "Pending" %}
-        Waiting for an admin to approve it. Customers can't see it yet. You can still update its hours and website below.
+        <b>Waiting for an admin to approve it.</b> Customers can't see it yet. You can still update its hours and website below.
       {% elif business.status == "Active" %}
-        Customers in {{ business.zone_name }} can find your business and order from it.
+        <b>You're live.</b> Customers in {{ business.zone_name }} can find your business and order from it.
       {% elif business.status == "Suspended" %}
-        An admin suspended your business. <b>Reason:</b> {{ business.suspension_reason or "no reason was given" }}.
+        <b>An admin suspended your business.</b> Reason: {{ business.suspension_reason or "no reason was given" }}.
         Your products are hidden and you can't add or change them. After an admin reinstates the business, reactivate your products on the Products page.
       {% else %}
-        An admin rejected this registration. Fix the details in the form below and register again.
+        <b>An admin rejected this registration.</b> Fix the details in the form below and register again.
       {% endif %}
     </p>
-  </div>
+    {% if business.status == "Pending" %}
+      <ol class="flex shrink-0 items-center gap-2 text-xs font-semibold" aria-label="Approval progress">
+        <li class="flex items-center gap-1.5 text-emerald-700">{{ ic.icon("check-circle", "h-5 w-5") }} Registered</li>
+        <li class="h-px w-5 bg-amber-300" aria-hidden="true"></li>
+        <li class="flex items-center gap-1.5 text-amber-800" aria-current="step"><span class="relative flex h-2.5 w-2.5"><span class="ld-ping absolute inline-flex h-full w-full rounded-full bg-amber-400"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500"></span></span> Admin review</li>
+        <li class="h-px w-5 bg-amber-300" aria-hidden="true"></li>
+        <li class="text-amber-700/60">Live</li>
+      </ol>
+    {% endif %}
+  </section>
 
   <div class="mt-6 grid gap-6 lg:grid-cols-2">
-    <div class="{{ ui.card }}">
-      <h2 class="text-base font-semibold text-slate-900">Details</h2>
-      <dl class="mt-4 grid grid-cols-3 gap-y-3 text-sm">
-        <dt class="text-slate-500">Type</dt>
-        <dd class="col-span-2">{{ business.business_type }}
-          {% if business.business_type == "Restaurant" %}· {{ business.cuisine_type }}, {{ business.food_category }}
-          {% else %}· {{ business.pharmacy_type }}{% endif %}</dd>
-        <dt class="text-slate-500">Zone</dt><dd class="col-span-2">{{ business.zone_name }}</dd>
-        <dt class="text-slate-500">Hours</dt>
-        <dd class="col-span-2">
-          {% if business.opening_hour == business.closing_hour %}Open 24 hours
-          {% else %}{{ business.opening_hour.strftime("%H:%M") }} to {{ business.closing_hour.strftime("%H:%M") }}{% endif %}
-        </dd>
-        <dt class="text-slate-500">Delivery time</dt><dd class="col-span-2">about {{ business.expected_delivery_time }} minutes</dd>
-        <dt class="text-slate-500">Website</dt><dd class="col-span-2">{{ business.link_website or "None yet" }}</dd>
-        <dt class="text-slate-500">Description</dt><dd class="col-span-2">{{ business.description or "None yet" }}</dd>
-        <dt class="text-slate-500">Phones</dt>
-        <dd class="col-span-2">{% if phones %}{% for p in phones %}{{ p.phone }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}None yet{% endif %}</dd>
+    <section class="{{ ui.card }}" data-reveal>
+      <h2 class="flex items-center gap-2 text-base font-bold text-slate-900">{{ ic.icon("store", "h-5 w-5 text-indigo-500") }} Details</h2>
+      <dl class="mt-5 divide-y divide-slate-100 text-sm">
+        {% for label, value in [
+          ("Type", business.business_type ~ " · " ~ ((business.cuisine_type ~ ", " ~ business.food_category) if business.business_type == "Restaurant" else business.pharmacy_type)),
+          ("Zone", business.zone_name),
+          ("Hours", "Open 24 hours" if business.opening_hour == business.closing_hour else business.opening_hour.strftime("%H:%M") ~ " to " ~ business.closing_hour.strftime("%H:%M")),
+          ("Delivery time", "about " ~ business.expected_delivery_time ~ " minutes"),
+          ("Website", business.link_website or "None yet"),
+          ("Description", business.description or "None yet"),
+        ] %}
+          <div class="grid grid-cols-3 gap-3 py-2.5"><dt class="text-slate-500">{{ label }}</dt><dd class="col-span-2 font-medium text-slate-800">{{ value }}</dd></div>
+        {% endfor %}
+        <div class="grid grid-cols-3 gap-3 py-2.5">
+          <dt class="text-slate-500">Phones</dt>
+          <dd class="col-span-2 flex flex-wrap gap-1.5">
+            {% for p in phones %}<span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">{{ ic.icon("phone", "h-3.5 w-3.5") }} {{ p.phone }}</span>{% else %}<span class="font-medium text-slate-800">None yet</span>{% endfor %}
+          </dd>
+        </div>
       </dl>
-    </div>
+    </section>
 
     {% if business.status != "Rejected" %}
-    <div class="{{ ui.card }}">
-      <h2 class="text-base font-semibold text-slate-900">Update hours, website or phone</h2>
-      <form method="post" action="/partner/business/update" class="mt-4 space-y-4">
+    <section class="{{ ui.card }}" data-reveal style="--d: .06s">
+      <h2 class="flex items-center gap-2 text-base font-bold text-slate-900">{{ ic.icon("clock", "h-5 w-5 text-indigo-500") }} Update hours, website or phone</h2>
+      <form method="post" action="/partner/business/update" class="mt-5 space-y-4">
         <div class="grid grid-cols-2 gap-4">
           {{ ui.field("Opens at", "opening_hour", upd.opening_hour, type="time") }}
           {{ ui.field("Closes at", "closing_hour", upd.closing_hour, type="time") }}
@@ -70,19 +129,19 @@
         {{ ui.field("Add a phone number", "phone", upd.phone, maxlength=11, pattern="[0-9]{11}", hint="11 digits. It is added to your phones; the existing ones stay.") }}
         <button type="submit" class="{{ ui.btn }}">Save changes</button>
       </form>
-    </div>
+    </section>
     {% endif %}
   </div>
 {% endif %}
 
 {% if business is none or business.status == "Rejected" %}
-  <div class="mt-6 {{ ui.card }}">
-    <h2 class="text-base font-semibold text-slate-900">{{ "Register again" if business else "Business details" }}</h2>
+  <div id="register" class="mt-6 scroll-mt-24 {{ ui.card }}">
+    <h2 class="flex items-center gap-2 text-base font-bold text-slate-900">{{ ic.icon("store", "h-5 w-5 text-indigo-500") }} {{ "Register again" if business else "Business details" }}</h2>
     <form method="post" action="/partner/business/register" class="mt-4 grid gap-4 sm:grid-cols-2">
       {{ ui.field("Business name", "name", reg.name, required=True, maxlength=100) }}
       <label class="block">
-        <span class="text-sm font-medium text-slate-700">Zone <span class="text-red-500">*</span></span>
-        <select name="zone_id" required class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <span class="text-sm font-semibold text-slate-700">Zone <span class="text-red-500">*</span></span>
+        <select name="zone_id" required class="{{ ui.input }}">
           <option value="">Choose a zone</option>
           {% for z in zones %}
             <option value="{{ z.zone_id }}" {% if reg.zone_id|string == z.zone_id|string %}selected{% endif %}>{{ z.zone_name }}</option>
@@ -90,8 +149,8 @@
         </select>
       </label>
       <label class="block sm:col-span-2">
-        <span class="text-sm font-medium text-slate-700">Description</span>
-        <textarea name="description" rows="2" maxlength="255" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">{{ reg.description or "" }}</textarea>
+        <span class="text-sm font-semibold text-slate-700">Description</span>
+        <textarea name="description" rows="2" maxlength="255" class="{{ ui.input }}">{{ reg.description or "" }}</textarea>
       </label>
       {{ ui.field("Website", "link_website", reg.link_website, maxlength=255) }}
       {{ ui.field("Phone", "phone", reg.phone, maxlength=11, pattern="[0-9]{11}", hint="Optional. 11 digits.") }}
@@ -100,11 +159,13 @@
       {{ ui.field("Expected delivery time (minutes)", "expected_delivery_time", reg.expected_delivery_time, type="number", min=1, required=True) }}
 
       <fieldset class="sm:col-span-2">
-        <legend class="text-sm font-medium text-slate-700">Business type <span class="text-red-500">*</span></legend>
-        <div class="mt-2 flex gap-6">
-          {% for t in ["Restaurant", "Pharmacy"] %}
-            <label class="inline-flex items-center gap-2 text-sm">
-              <input type="radio" name="business_type" value="{{ t }}" required onchange="showTypeFields()" {% if reg.business_type == t %}checked{% endif %}> {{ t }}
+        <legend class="text-sm font-semibold text-slate-700">Business type <span class="text-red-500">*</span></legend>
+        <div class="mt-2 grid gap-3 sm:grid-cols-2">
+          {% for t, ico_name, text in [("Restaurant", "fire", "Meals, drinks and desserts"), ("Pharmacy", "beaker", "Medicine and personal care")] %}
+            <label class="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm transition hover:border-indigo-300 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500/20">
+              <input type="radio" name="business_type" value="{{ t }}" required onchange="showTypeFields()" class="text-indigo-600 focus:ring-indigo-500" {% if reg.business_type == t %}checked{% endif %}>
+              <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">{{ ic.icon(ico_name, "h-5 w-5") }}</span>
+              <span><span class="block font-semibold text-slate-900">{{ t }}</span><span class="text-xs text-slate-500">{{ text }}</span></span>
             </label>
           {% endfor %}
         </div>

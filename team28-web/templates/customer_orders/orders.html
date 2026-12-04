@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% import "customer_cart/_macros.html" as ui %}
 {% import "customer_orders/_macros.html" as co %}
-{% block title %}My orders · LocalDeliver{% endblock %}
+{% block title %}My orders{% endblock %}
 {% block content %}
-{{ co.menu(tab, cart_units) }}
 {{ ui.heading("My orders", "See where your orders are, when they will arrive, cancel, reorder or leave feedback.") }}
 
 {% if orders %}

@@ -1,0 +1,43 @@
+{#- Form pieces of the sign-in and sign-up pages. Import with: {% import "auth/_forms.html" as f %} -#}
+{% import "_icons.html" as ic %}
+
+{% set input_class = "block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:outline-none" %}
+
+{# A labelled input that keeps its value after a failed submit. `icon` puts an icon inside it. #}
+{% macro field(label, name, value="", type="text", hint="", required=False, maxlength=None, pattern=None, title=None, max=None, autocomplete=None, inputmode=None, icon=None, placeholder=None, list=None, autofocus=False) -%}
+<label class="block">
+  <span class="text-sm font-semibold text-slate-700">{{ label }}{% if required %}<span class="text-red-600" aria-hidden="true"> *</span>{% else %} <span class="font-normal text-slate-400">(optional)</span>{% endif %}</span>
+  <span class="relative mt-1.5 block">
+    {% if icon %}<span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">{{ ic.icon(icon, "h-5 w-5") }}</span>{% endif %}
+    <input type="{{ type }}" name="{{ name }}" value="{{ value or '' }}"
+           class="{{ input_class }} {{ 'pl-11' if icon }} {{ 'pr-12' if type == 'password' }}"
+           {% if required %}required{% endif %}
+           {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+           {% if pattern %}pattern="{{ pattern }}"{% endif %}
+           {% if title %}title="{{ title }}"{% endif %}
+           {% if max %}max="{{ max }}"{% endif %}
+           {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+           {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+           {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+           {% if list %}list="{{ list }}"{% endif %}
+           {% if autofocus %}autofocus{% endif %}>
+    {% if type == "password" %}
+      <button type="button" class="ld-reveal absolute inset-y-0 right-1.5 my-auto flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Show the password" aria-pressed="false" onclick="togglePassword(this)">
+        <span class="ld-eye">{{ ic.icon("eye", "h-5 w-5") }}</span><span class="ld-eye hidden">{{ ic.icon("eye-off", "h-5 w-5") }}</span>
+      </button>
+    {% endif %}
+  </span>
+  {% if hint %}<span class="mt-1.5 block text-xs text-slate-500">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{# The primary button, with a spinner while the form is being sent (base.html disables it). #}
+{% macro submit(label) -%}
+<button type="submit" class="group inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3.5 text-sm font-bold text-white disabled:cursor-wait disabled:opacity-90">
+  <svg class="ld-spin hidden h-5 w-5 group-disabled:block" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+  <span>{{ label }}</span>
+  {{ ic.icon("arrow", "h-4 w-4 transition group-hover:translate-x-1 group-disabled:hidden", "2.2") }}
+</button>
+{%- endmacro %}
+

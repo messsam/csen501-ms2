@@ -11,7 +11,20 @@
     - The <style> block adds polish to existing classes: gradient primary buttons, input focus
       glow, card hover lift, table row hover, entrance motion, a glow behind the page. Every rule
       is more specific than the Tailwind utility it refines, so the order of the styles doesn't
-      matter, and prefers-reduced-motion turns the motion off. -#}
+      matter, and prefers-reduced-motion turns the motion off.
+    - Extension (redesign, 2026-12-05), the second half of the <style> block: motion tokens
+      (--ld-ease-*, --ld-dur-*), page transitions, the app shell (sidebar that collapses to icons,
+      bottom bar and "More" sheet on phones), rails, scroll reveal ([data-reveal]), the landing
+      page's keyframes and the rotating headline word. base.html's markup and script use these
+      class names, so unlike the first half, the shell depends on them.
+    - Principles (in the spirit of Apple's HIG and Shopify's Polaris): neutral surfaces and one
+      brand colour; `tangerine` is the accent for the single special action of a screen (dark ink
+      text, 6:1 contrast), never a status and never twice on one screen; glass (backdrop blur) only
+      on navigation chrome; motion is short, eases out, and has a reason.
+    - Smoothness rules: anything that loops animates only transform and opacity (the compositor
+      runs those without repainting); soft glows are radial gradients (.ld-blob), not filter: blur;
+      nothing with backdrop-filter sits on or over something that moves; base.html pauses loops
+      that are off-screen (.ld-paused). -#}
 <script>
   tailwind.config = {
     theme: {
@@ -26,6 +39,11 @@
             600: "#5b45ea", 700: "#4c35cf", 800: "#3f2da7", 900: "#362a84", 950: "#20184d",
           },
           gold: { 200: "#fde9b0", 300: "#fcd97a", 400: "#f8c54a", 500: "#eaa92a", 600: "#c98a12" },
+          // The accent: indigo's complement, warm beside gold. Only the one special action of a screen.
+          tangerine: {
+            50: "#fff6ed", 100: "#ffead4", 200: "#ffd0a8", 300: "#ffb072", 400: "#ff8a4c",
+            500: "#ff6f2c", 600: "#ef5512", 700: "#c6400d", 800: "#9d3413", 900: "#7e2d13",
+          },
         },
         boxShadow: {
           sm: "0 1px 2px 0 rgb(15 23 42 / 0.04), 0 2px 8px -2px rgb(15 23 42 / 0.06)",
@@ -85,9 +103,43 @@
   }
   a.bg-emerald-600:hover, button.bg-emerald-600:not(:disabled):hover,
   a.bg-red-600:hover, button.bg-red-600:not(:disabled):hover { transform: translateY(-1px); }
+  /* The accent button (write `bg-tangerine-400 text-indigo-950`): a warm gradient with a soft
+     glow, for the one special action of a screen. Every stop keeps the dark text above 5.8:1. */
+  a.bg-tangerine-400, button.bg-tangerine-400 {
+    background-image: linear-gradient(135deg, #ffa45c 0%, #ff8a4c 45%, #ff6f2c 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 1px 2px rgb(124 45 18 / 0.18), 0 10px 22px -10px rgb(255 111 44 / 0.75);
+  }
+  a.bg-tangerine-400:hover, button.bg-tangerine-400:not(:disabled):hover {
+    background-image: linear-gradient(135deg, #ff9a52 0%, #ff7d3d 45%, #fb6322 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 2px 4px rgb(124 45 18 / 0.2), 0 14px 28px -12px rgb(255 111 44 / 0.85);
+    transform: translateY(-1px);
+  }
   a.bg-indigo-600:active, button.bg-indigo-600:active,
+  a.bg-tangerine-400:active, button.bg-tangerine-400:active,
   a.bg-emerald-600:active, button.bg-emerald-600:active,
-  a.bg-red-600:active, button.bg-red-600:active { transform: translateY(0); }
+  a.bg-red-600:active, button.bg-red-600:active { transform: translateY(0) scale(.98); }
+
+  /* Every control eases between its states (hover, focus, pressed, checked) instead of jumping.
+     :where() keeps this at zero specificity, so any transition class on an element wins. */
+  :where(a, button, summary, label, input, select, textarea) {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
+    transition-timing-function: var(--ld-ease-out);
+    transition-duration: var(--ld-dur-fast);
+  }
+  /* A button gives a little under the finger or the mouse. */
+  :where(button:not(:disabled), [role="button"]):active { transform: scale(.97); }
+  /* In-page links (the landing page's menu, "add a product") glide instead of jumping; the
+     padding keeps the target clear of the fixed or sticky bar at the top. */
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  /* A <details> eases its content in when it opens. */
+  details[open] > :not(summary) { animation: ld-rise var(--ld-dur) var(--ld-ease-out); }
+  summary { cursor: pointer; }
+  /* Photos that load lazily fade in once they arrive (base.html's <head> script marks them),
+     instead of popping in line by line. */
+  .js img[loading="lazy"] { transition: opacity .5s var(--ld-ease-out), transform .9s var(--ld-ease-out), filter .4s; }
+  .js img[loading="lazy"]:not(.is-loaded) { opacity: 0; }
+  /* A dismissed message fades and lifts away (base.html's ldDismiss). */
+  .ld-out { opacity: 0 !important; transform: translateY(-6px) scale(.98) !important; transition: opacity .22s var(--ld-ease-out), transform .22s var(--ld-ease-out) !important; }
 
   /* Text fields: a soft indigo glow on focus instead of a thin ring. */
   :is(input, select, textarea)[class]:not([type="radio"]):not([type="checkbox"]):focus {
@@ -117,20 +169,225 @@
   #confirmModal.flex { animation: ld-fade .18s ease-out; }
   #confirmModal.flex > div { animation: ld-pop .24s cubic-bezier(.2, .7, .2, 1); }
 
-  /* Start page: a faint dot grid on the dark hero panel. */
+  /* A faint dot grid for dark panels (landing page bands). */
   .ld-dots {
     background-image: radial-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px);
     background-size: 18px 18px;
     mask-image: linear-gradient(to bottom, black, transparent 85%);
     -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%);
   }
+  /* The same grid in ink, for light backgrounds. */
+  .ld-dots-ink {
+    background-image: radial-gradient(rgb(54 42 132 / 0.10) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  /* ===========================================================================================
+     Extension, 2026-12-04: app shell, landing page and motion.
+     Tokens: --ld-ease-* and --ld-dur-* are the only easings and durations new rules use.
+     =========================================================================================== */
+  :root {
+    --ld-ease-out: cubic-bezier(.2, .7, .2, 1);      /* things arriving */
+    --ld-ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* small things popping in (badges, pills) */
+    --ld-ease-in-out: cubic-bezier(.65, 0, .35, 1);  /* things moving from A to B */
+    --ld-dur-fast: .15s;
+    --ld-dur: .28s;
+    --ld-dur-slow: .6s;
+    --ld-sidebar: 17rem;
+    --ld-sidebar-collapsed: 5.25rem;
+  }
+
+  /* Page transitions (Chromium, Edge): pages cross-fade instead of flashing white, the sidebar
+     stays put, and the highlight of the current menu item glides to the new one. Browsers
+     without cross-document view transitions simply load the page. */
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: var(--ld-dur-fast) var(--ld-ease-out) both ld-vt-out; }
+  ::view-transition-new(root) { animation: var(--ld-dur) var(--ld-ease-out) both ld-vt-in; }
+  @keyframes ld-vt-out { to { opacity: 0; } }
+  @keyframes ld-vt-in { from { opacity: 0; transform: translateY(6px); } }
+  .ld-sidebar { view-transition-name: ld-sidebar; }
+  .ld-topbar { view-transition-name: ld-topbar; }
+  .ld-bottomnav { view-transition-name: ld-bottomnav; }
+  .ld-nav-pill { view-transition-name: ld-nav-pill; }
+  .ld-tab-pill { view-transition-name: ld-tab-pill; }
+  ::view-transition-group(ld-nav-pill), ::view-transition-group(ld-tab-pill) {
+    animation-duration: .38s;
+    animation-timing-function: var(--ld-ease-in-out);
+  }
+
+  /* App shell: a fixed sidebar from lg up that can shrink to its icons (the choice is kept in
+     localStorage and applied before the first paint, see base.html), a bottom bar below lg. */
+  .ld-sidebar { width: var(--ld-sidebar); transition: width var(--ld-dur) var(--ld-ease-out); }
+  .ld-collapsed .ld-sidebar { width: var(--ld-sidebar-collapsed); }
+  @media (min-width: 1024px) {
+    .ld-content { padding-left: var(--ld-sidebar); transition: padding-left var(--ld-dur) var(--ld-ease-out); }
+    .ld-collapsed .ld-content { padding-left: var(--ld-sidebar-collapsed); }
+  }
+  /* A sideways-scrolling box contains its absolutely positioned children (a table's sr-only
+     header, a tooltip), so they scroll with it instead of widening the whole page on phones. */
+  .overflow-x-auto { position: relative; }
+
+  /* Rails: a row of cards that scrolls sideways (customer home). No scrollbar; on sm and up the
+     arrow buttons show once the row overflows (base.html's script adds .is-scrollable). */
+  .ld-rail { scrollbar-width: none; scroll-behavior: smooth; }
+  .ld-rail::-webkit-scrollbar { display: none; }
+  .ld-rail-arrows { display: none; }
+  @media (min-width: 640px) { [data-rail].is-scrollable .ld-rail-arrows { display: flex; } }
+  .ld-collapsed .ld-sidebar .ld-label,
+  .ld-collapsed .ld-sidebar .ld-wide { display: none !important; }
+  .ld-sidebar .ld-narrow { display: none; }
+  .ld-collapsed .ld-sidebar .ld-narrow { display: flex; }
+  .ld-collapsed .ld-sidebar .ld-nav-link { justify-content: center; padding-left: 0; padding-right: 0; }
+  .ld-collapse-btn svg { transition: transform var(--ld-dur) var(--ld-ease-out); }
+  .ld-collapsed .ld-collapse-btn svg { transform: rotate(180deg); }
+  /* Collapsed: the label shows as a tooltip on hover or keyboard focus. */
+  .ld-collapsed .ld-sidebar .ld-nav-link[data-tip]:is(:hover, :focus-visible)::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    padding: .375rem .625rem;
+    border-radius: .5rem;
+    background: #20184d;
+    color: #fff;
+    font-size: .75rem;
+    font-weight: 600;
+    box-shadow: 0 10px 24px -10px rgb(32 24 77 / .5);
+    animation: ld-pop var(--ld-dur-fast) var(--ld-ease-out);
+    z-index: 60;
+  }
+  .ld-nav-link .ld-nav-icon { transition: transform var(--ld-dur) var(--ld-ease-spring); }
+  .ld-nav-link:hover .ld-nav-icon { transform: scale(1.12) rotate(-4deg); }
+  .ld-bottomnav { padding-bottom: env(safe-area-inset-bottom); }
+  .ld-tab:active .ld-tab-icon { transform: scale(.88); }
+  .ld-tab-icon { transition: transform var(--ld-dur-fast) var(--ld-ease-spring); }
+
+  /* The "More" bottom sheet (phones) slides up over a blurred page. */
+  dialog.ld-sheet { margin: auto auto 0; max-height: 88vh; width: 100%; max-width: 40rem; padding: 0; border: 0; background: transparent; }
+  dialog.ld-sheet::backdrop { background: rgb(15 23 42 / .45); backdrop-filter: blur(4px); }
+  dialog.ld-sheet[open] > div { animation: ld-sheet-up .36s var(--ld-ease-out); }
+  dialog.ld-sheet[open]::backdrop { animation: ld-fade .25s ease-out; }
+  @keyframes ld-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+
+  /* Flash messages slide in. */
+  .ld-flash { animation: ld-pop .4s var(--ld-ease-spring) backwards; }
+
+  /* Badges pop in, counters tick (the badge's number changes from page to page). */
+  .ld-badge { animation: ld-pop .45s var(--ld-ease-spring) .2s backwards; }
+
+  /* Photos: a slow zoom on hover inside a card that clips them. */
+  .ld-zoom img { transition: transform .9s var(--ld-ease-out), filter .4s; }
+  .ld-zoom:hover img, .ld-zoom:focus-within img { transform: scale(1.07); }
+
+  /* Scroll reveal: [data-reveal] rises in when it enters the viewport (base.html adds .is-in).
+     style="--d: .1s" staggers siblings. Without JavaScript everything simply shows. */
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translateY(22px);
+    transition: opacity .8s var(--ld-ease-out), transform .8s var(--ld-ease-out);
+    transition-delay: var(--d, 0s);
+  }
+  .js [data-reveal="left"] { transform: translateX(-28px); }
+  .js [data-reveal="right"] { transform: translateX(28px); }
+  .js [data-reveal="zoom"] { transform: scale(.94); }
+  .js [data-reveal].is-in { opacity: 1; transform: none; }
+
+  /* Landing page and illustrations. */
+  @keyframes ld-float { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+  @keyframes ld-float-x { from { transform: translate(0, 0) rotate(-1deg); } to { transform: translate(8px, -10px) rotate(1.5deg); } }
+  @keyframes ld-drift { 0% { transform: translate(0, 0) scale(1); } 33% { transform: translate(30px, -40px) scale(1.08); } 66% { transform: translate(-25px, 20px) scale(.95); } 100% { transform: translate(0, 0) scale(1); } }
+  @keyframes ld-marquee { to { transform: translateX(-50%); } }
+  @keyframes ld-ping { 0% { transform: scale(.6); opacity: .7; } 80%, 100% { transform: scale(2.4); opacity: 0; } }
+  @keyframes ld-steam { 0% { transform: translateY(6px) scaleX(1); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateY(-22px) scaleX(1.3); opacity: 0; } }
+  @keyframes ld-draw { to { stroke-dashoffset: 0; } }
+  @keyframes ld-dash-run { to { stroke-dashoffset: -40; } }
+  @keyframes ld-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-1.5deg); } }
+  @keyframes ld-spin { to { transform: rotate(360deg); } }
+  /* The shine sweeps across in the first fifth of the loop and then rests, so the text repaints
+     for about a second every seven instead of on every frame. */
+  @keyframes ld-shine { 0% { background-position: 200% center; } 22%, 100% { background-position: -200% center; } }
+  /* A progress bar that fills: the bar is full width and slides in from the left inside its
+     rounded, clipping track (transform only: no layout on every frame, as animating width would). */
+  @keyframes ld-progress { 0% { transform: translateX(-94%); } 25% { transform: translateX(-66%); } 50% { transform: translateX(-38%); } 75%, 100% { transform: translateX(0); } }
+  /* One word of the rotating headline: it rises in, stays, then rises out at the very moment the
+     next one rises in under it (a cross-over, never a blank). Four words share one 10 s loop, each
+     starting 2.5 s after the last. */
+  @keyframes ld-word { 0% { opacity: 0; transform: translateY(.42em); } 5.5%, 25% { opacity: 1; transform: none; } 30.5%, 100% { opacity: 0; transform: translateY(-.42em); } }
+  @keyframes ld-blink { 50% { opacity: .35; } }
+  .ld-float { animation: ld-float 3.6s var(--ld-ease-in-out) infinite alternate; }
+  .ld-float-slow { animation: ld-float 5.2s var(--ld-ease-in-out) infinite alternate; }
+  .ld-float-x { animation: ld-float-x 4.4s var(--ld-ease-in-out) infinite alternate; }
+  .ld-drift { animation: ld-drift 18s ease-in-out infinite; }
+  .ld-marquee { animation: ld-marquee 38s linear infinite; }
+  .ld-marquee-wrap:hover .ld-marquee { animation-play-state: paused; }
+  .ld-ping { animation: ld-ping 2s cubic-bezier(0, 0, .2, 1) infinite; }
+  .ld-steam { animation: ld-steam 2.8s ease-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+  .ld-bob { animation: ld-bob .7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .ld-spin { animation: ld-spin 1.2s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .ld-dash-run { stroke-dasharray: 6 8; animation: ld-dash-run 1.4s linear infinite; }
+  .ld-blink { animation: ld-blink 1.6s ease-in-out infinite; }
+  /* A gold shine sweeping across headline words. */
+  .ld-shine {
+    background-image: linear-gradient(110deg, #6e62f6 0%, #7c3aed 30%, #eaa92a 45%, #f8c54a 50%, #eaa92a 55%, #7c3aed 70%, #6e62f6 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: ld-shine 7s var(--ld-ease-in-out) infinite;
+  }
+  /* A word that rotates through a list (the hero's "pizza? sushi? ..."). The words share one
+     grid cell, so the box is as wide as the longest and sits on the line's baseline; each word
+     fades and slides (transform and opacity only, so the compositor runs it without repainting).
+     Nothing is clipped, so a word is never seen cut in half. Up to six words. */
+  .ld-words { display: inline-grid; }
+  .ld-words > span { grid-area: 1 / 1; white-space: nowrap; opacity: 0; animation: ld-word 10s var(--ld-ease-in-out) infinite both; }
+  .ld-words > span:first-child { opacity: 1; }
+  .ld-words > span:nth-child(1) { animation-delay: -.55s; }
+  .ld-words > span:nth-child(2) { animation-delay: 2s; }
+  .ld-words > span:nth-child(3) { animation-delay: 4.5s; }
+  .ld-words > span:nth-child(4) { animation-delay: 7s; }
+
+  /* Soft colour glows behind heroes: a radial gradient (no filter: blur, which costs a full blur
+     on every frame once it moves). Colour it with a text colour, e.g. `ld-blob text-gold-400/30`;
+     the glow reaches past the box the way a blur would. */
+  .ld-blob { pointer-events: none; }
+  .ld-blob::before { content: ""; position: absolute; inset: -38%; border-radius: 9999px; background: radial-gradient(closest-side, currentColor 28%, color-mix(in srgb, currentColor 55%, transparent) 56%, color-mix(in srgb, currentColor 16%, transparent) 80%, transparent); }
+
+  /* Loops whose part of the page is off-screen stand still (base.html's script sets .ld-paused). */
+  .ld-paused, .ld-paused * { animation-play-state: paused !important; }
+  /* The landing hero's floating cards follow the pointer: their own layer, so moving them never
+     repaints the photo or its shadow. */
+  [data-depth] { will-change: transform, translate; }
+
+  /* Landing nav: a glass pill floating over the page, the Sign up button nested inside it like a
+     smaller pill. Clear over the hero, a little more solid once the page scrolls (.is-scrolled). */
+  .ld-landing-bar {
+    background-color: rgb(255 255 255 / .5);
+    -webkit-backdrop-filter: blur(16px) saturate(1.8);
+    backdrop-filter: blur(16px) saturate(1.8);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .65), 0 0 0 1px rgb(32 24 77 / .06), 0 8px 28px -14px rgb(32 24 77 / .22);
+    transition: background-color var(--ld-dur) var(--ld-ease-out), box-shadow var(--ld-dur) var(--ld-ease-out);
+  }
+  .ld-landing-nav.is-scrolled .ld-landing-bar {
+    background-color: rgb(255 255 255 / .84);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .8), 0 0 0 1px rgb(32 24 77 / .07), 0 16px 40px -18px rgb(32 24 77 / .38);
+  }
+  /* The highlight that slides to the section being read (the landing page's script moves it). */
+  .ld-spy { transition: transform .5s var(--ld-ease-in-out), width .5s var(--ld-ease-in-out), opacity var(--ld-dur) var(--ld-ease-out); }
+  #main.ld-landing > * { animation: none; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: .01ms !important;
       animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
       transition-duration: .01ms !important;
       scroll-behavior: auto !important;
     }
+    @view-transition { navigation: none; }
+    .js [data-reveal] { opacity: 1; transform: none; }
+    .ld-words > span { animation: none; }
   }
 </style>

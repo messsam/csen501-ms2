@@ -1,0 +1,47 @@
+{% extends "auth/_layout.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Create an account{% endblock %}
+{% set panel_eyebrow = "Join Node" %}
+{% set panel_title = "Order, sell or ride: it starts here." %}
+{% set panel_text = "One account for each way you use Node. Pick yours, then fill in a few details." %}
+
+{#- Sign up, step 1: choose the account type. Admins only sign in (a Super Admin creates them). -#}
+{% block form %}
+<div data-reveal>
+  <ol class="flex items-center gap-2 text-xs font-semibold" aria-label="Sign-up steps">
+    <li class="flex items-center gap-2 text-indigo-700"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-white">1</span> Account type</li>
+    <li class="h-px w-8 bg-slate-300" aria-hidden="true"></li>
+    <li class="flex items-center gap-2 text-slate-400"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-500">2</span> Your details</li>
+  </ol>
+  <h1 class="mt-6 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Create your account</h1>
+  <p class="mt-2 text-slate-500">How will you use Node?</p>
+</div>
+
+<ul class="mt-8 space-y-3">
+  {% for kind, photo, title, text, ico in [
+    ("customer", "scenes/dining.jpg", "I want to order", "Food and pharmacy products from places in your zone, delivered to your door.", "bag"),
+    ("partner", "scenes/kitchen.jpg", "I own a restaurant or pharmacy", "Register your business, manage your products and follow your sales.", "store"),
+    ("rider", "scenes/rider.jpg", "I want to deliver", "Ride in your zone when you're available, and keep 80% of every delivery fee.", "truck"),
+  ] %}
+    <li data-reveal style="--d: {{ 0.06 + loop.index0 * 0.08 }}s">
+      <a href="/signup/{{ kind }}" class="ld-zoom group flex items-center gap-4 rounded-3xl bg-white p-3 pr-5 shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:ring-indigo-300 focus-visible:ring-2 focus-visible:ring-indigo-500">
+        <span class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl">
+          <img src="/static/img/{{ photo }}" alt="" class="h-full w-full object-cover">
+          <span class="absolute bottom-1.5 left-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-white/95 text-indigo-600 shadow">{{ ic.icon(ico, "h-4 w-4", "1.9") }}</span>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-xs font-bold uppercase tracking-wider text-indigo-600">{{ kind|capitalize }}</span>
+          <span class="mt-0.5 block font-bold text-slate-900">{{ title }}</span>
+          <span class="mt-0.5 block text-sm leading-snug text-slate-500">{{ text }}</span>
+        </span>
+        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-indigo-500">{{ ic.icon("chevron-right", "h-5 w-5", "2") }}</span>
+      </a>
+    </li>
+  {% endfor %}
+</ul>
+
+<p class="mt-8 text-center text-sm text-slate-500" data-reveal style="--d: .3s">
+  Already have an account? <a href="/login" class="font-bold text-indigo-600 hover:text-indigo-800">Sign in</a>
+</p>
+<p class="mt-2 text-center text-xs text-slate-400">Admin accounts are created by a Super Admin.</p>
+{% endblock %}

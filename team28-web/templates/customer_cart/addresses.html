@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "customer_cart/_macros.html" as ui %}
-{% block title %}My addresses · LocalDeliver{% endblock %}
+{% block title %}My addresses{% endblock %}
 
 {% macro zone_select(selected, field_id) %}
 <select id="{{ field_id }}" name="zone_id" required
@@ -15,7 +15,6 @@
 {% endmacro %}
 
 {% block content %}
-{{ ui.tabs(tab, cart_units) }}
 {{ ui.heading("My addresses", "We deliver to your active address. Each address keeps its own cart, so switching addresses switches carts.") }}
 
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">

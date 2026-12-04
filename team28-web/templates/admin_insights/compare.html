@@ -21,7 +21,6 @@
 {% endmacro %}
 
 {% block content %}
-{{ ui.insights_nav("compare") }}
 {{ ui.heading("Which zone is strongest, and which needs help?",
               "Orders and commission count the dates you choose. Active businesses are counted now, and delivery times cover every delivery so far.") }}
 {{ charts.range_form("/admin/insights/compare", start, end, quick_ranges) }}

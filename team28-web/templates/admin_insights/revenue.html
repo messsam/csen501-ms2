@@ -3,7 +3,6 @@
 {% import "admin_insights/_charts.html" as charts %}
 {% block title %}Revenue of a day{% endblock %}
 {% block content %}
-{{ ui.insights_nav("revenue") }}
 {{ ui.heading("Where did the money of this day come from?",
               "Sales, delivery fees and platform commission of the orders placed on one day, by zone and business type. Cancelled order parts don't count.") }}
 
@@ -46,7 +45,7 @@
     {{ ui.stat("Order parts", totals.number_of_suborders, "one part per business in an order", "store") }}
   </div>
 
-  <div class="mt-6 grid gap-6 lg:grid-cols-5">
+  <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-5">
     <div class="{{ ui.card }} lg:col-span-2">{{ charts.bars(bars, "Gross sales", "by zone and business type") }}</div>
     <div class="{{ ui.card }} lg:col-span-3">
       <h2 class="text-sm font-semibold text-slate-900">Breakdown</h2>

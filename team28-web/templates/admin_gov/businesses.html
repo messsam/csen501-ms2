@@ -2,7 +2,6 @@
 {% import "admin_gov/_ui.html" as ui %}
 {% block title %}All businesses{% endblock %}
 {% block content %}
-{{ ui.business_nav("businesses", pending_count) }}
 {{ ui.heading("All businesses",
               "Every business on the platform with its status. Suspend an Active business when something is wrong"
               ~ ("; reinstate a Suspended one once it is fixed." if is_super else ". A Super Admin can reinstate a Suspended one.")) }}

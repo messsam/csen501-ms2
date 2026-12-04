@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Node's tab icon: the arrow in the O (the logo's compact mark, see _icons.html) on a white tile. -->
+  <rect width="64" height="64" rx="15" fill="#ffffff"/>
+  <svg x="5" y="11" width="56" height="42" viewBox="520 322 330 208" style="color:#2a158f">
+    <defs>
+      <radialGradient id="g" gradientUnits="userSpaceOnUse" cx="566" cy="455" r="104" gradientTransform="translate(566 455) scale(1 1.35) translate(-566 -455)">
+        <stop offset="0" stop-color="#8b5cf6"/><stop offset=".5" stop-color="#6d45ee"/><stop offset="1" stop-color="#2a158f"/>
+      </radialGradient>
+      <linearGradient id="f" gradientUnits="userSpaceOnUse" x1="530" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>
+      <mask id="m" maskUnits="userSpaceOnUse" x="520" y="322" width="330" height="208"><rect x="520" y="322" width="330" height="208" fill="url(#f)"/></mask>
+    </defs>
+    <path fill="url(#g)" mask="url(#m)" d="M318 521Q308 521 308 511V420C308 370 344 334 388 334C410 334 428 341 446 356L552 444C566 456 582 466 604 466C630 466 652 449 686 448H722L708 471Q704 479 713 479L790 431Q797 428 790 425L713 377Q704 377 708 384L722 406H690C660 406 640 410 620 420C600 430 578 434 558 431Q549 430 553 424C580 372 650 330 728 330C788.75 330 838 373 838 426C838 479 788.75 522 728 522C680 522 645 512 622 490C602 511 580 521 556 521C532 521 513 511 497 497L393 410Q385 403 378 406Q372 409 372 417V511Q372 521 362 521Z"/>
+  </svg>
+</svg>
