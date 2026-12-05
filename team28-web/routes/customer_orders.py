@@ -386,7 +386,8 @@ def business_page(request: Request, business_id: str, user: dict = Depends(requi
             is_favorite=is_favorite,
             favorite_products=favorite_products,
             delivers_here=has_address and profile["active_zone"] == details["zone_name"],
-            groups=list(groups.items()),
+            # Not `groups`: base.html sets its own `groups` (the sidebar menu), which would win.
+            product_groups=list(groups.items()),
             product_count=len(products),
         )
     except pyodbc.Error:

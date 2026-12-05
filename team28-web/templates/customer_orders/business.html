@@ -88,9 +88,9 @@
   <span class="text-sm text-slate-500">{{ product_count }} item{{ "s" if product_count != 1 }}</span>
 </div>
 
-{% if groups %}
+{% if product_groups %}
   <div class="space-y-8">
-    {% for category, products in groups %}
+    {% for category, products in product_groups %}
       <section aria-labelledby="cat-{{ loop.index }}">
         <h3 id="cat-{{ loop.index }}" class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">{{ category }}</h3>
         <ul class="space-y-3">
