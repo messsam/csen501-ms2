@@ -3,6 +3,7 @@ Spec 3.6: customer browsing, orders and feedback.
 
 Routes:
     3.6.a  GET  /customer/browse                                             search & browse by category
+           GET  /customer/browse/suggest?q=...                               suggestions while typing (JSON)
            GET  /customer/browse/business/{business_id}                      business details & products
     3.6.b  GET  /customer/browse/favorites                                   favorites & recommendations
            POST /customer/browse/favorites/toggle                            toggle favorite business/product
@@ -18,10 +19,10 @@ Team_28.sql helpers. The customer's own ID comes from the session, and ownership
 before calling procedures that don't check it themselves.
 """
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 import pyodbc
 
-from auth_utils import pop_flash, require_role, set_flash
+from auth_utils import get_current_user, pop_flash, require_role, set_flash
 from db import call_proc, query_all, query_one, query_scalar
 from errors import get_error_message
 
@@ -266,6 +267,75 @@ def browse_home(request: Request, q: str | None = None, category: str | None = N
         return _render(request, "browse.html", user, flash, **page)
     except pyodbc.Error:
         return _unavailable(request, user, tab="browse")
+
+
+SUGGEST_BUSINESSES = 6   # suggestions shown under the search bar
+SUGGEST_CATEGORIES = 3
+
+
+def _like_escape(text: str) -> str:
+    """Make %, _ and [ match themselves in a SQL Server LIKE pattern."""
+    return text.replace("[", "[[]").replace("%", "[%]").replace("_", "[_]")
+
+
+@router.get("/suggest")
+def search_suggestions(request: Request, q: str = ""):
+    """Suggestions under the search bars while the customer types (templates/customer_orders/_suggest.html).
+
+    Businesses come from Search_Platform itself, best match first (exact, starts with, contains),
+    so every suggestion is a business that pressing Search would find. Categories that contain
+    the text come from h28_ProductCategories, for the category browse.
+
+    It only reads, and it never fails loudly: anything unexpected gives empty lists, and the
+    search bar still works without suggestions. It checks the role itself instead of using
+    require_customer, because that dependency remembers a signed-out GET as the page to open
+    after signing in, and a customer whose session expired would then land on this JSON.
+    """
+    empty = {"zone": None, "businesses": [], "categories": [], "needs_address": False}
+    user = get_current_user(request)
+    keyword = q.strip()
+    if not user or user.get("role") != "Customer" or not keyword or len(keyword) > KEYWORD_MAX:
+        return JSONResponse(empty)
+    try:
+        profile = _profile(user["user_id"])
+        if not (profile and profile["active_address_id"]):
+            return JSONResponse({**empty, "needs_address": True})
+
+        rows = query_all(
+            "SELECT * FROM dbo.Search_Platform(?, ?) ORDER BY priority, business_id",
+            (user["user_id"], keyword),
+        )[:SUGGEST_BUSINESSES]
+        cards = {
+            r["business_id"]: r
+            for r in query_all("SELECT business_id, business_type, is_open_now FROM dbo.h28_ActiveBusinessCards")
+        }
+        categories = query_all(
+            "SELECT category, business_count FROM dbo.h28_ProductCategories "
+            "WHERE category LIKE ? ORDER BY category",
+            (f"%{_like_escape(keyword)}%",),
+        )
+        # Categories that start with the text first, like the business order.
+        categories.sort(key=lambda c: not c["category"].lower().startswith(keyword.lower()))
+    except pyodbc.Error:
+        return JSONResponse(empty)
+
+    return JSONResponse({
+        **empty,
+        "zone": profile["active_zone"],
+        "businesses": [
+            {
+                "business_id": r["business_id"],
+                "name": r["business_name"],
+                "type": cards.get(r["business_id"], {}).get("business_type"),
+                "is_open_now": bool(cards.get(r["business_id"], {}).get("is_open_now")),
+            }
+            for r in rows
+        ],
+        "categories": [
+            {"name": c["category"], "business_count": c["business_count"]}
+            for c in categories[:SUGGEST_CATEGORIES]
+        ],
+    })
 
 
 @router.get("/business/{business_id}")

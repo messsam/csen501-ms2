@@ -83,7 +83,7 @@ Team_28.sql          our SQL helpers (repo root)
   - **3.5 (built):**
     - pages: `/customer` (home: businesses that deliver to the active address, dishes picked for you, deals and best sellers, all linking to the 3.6 pages), `/customer/insights` (spending, from `My_Order_History` and `h_OrderSubOrders`), `/customer/account` (profile, wallet, vouchers, addresses and cards), `/customer/addresses`, `/customer/cards`, `/customer/cart`, `/customer/checkout`, `/customer/checkout/placed/{order_id}`;
     - `POST /customer/cart/add` with `product_id`, `quantity`, `notes` and `next_url`. It starts a cart when the active address has none, then sends the user back to `next_url` with a message. The 3.6 business, favorites and recommendation pages post here by including `templates/customer_cart/_add_to_cart.html` with `product_id` set.
-  - **3.6 (built):** `/customer/browse` (search and categories), `/customer/browse/business/{business_id}`, `/customer/browse/favorites`, `/customer/browse/orders`, `/customer/browse/orders/{order_id}`.
+  - **3.6 (built):** `/customer/browse` (search and categories), `/customer/browse/suggest?q=` (suggestions while typing, JSON from `Search_Platform` and `h28_ProductCategories`; `templates/customer_orders/_suggest.html`, which `base.html` includes for customers, adds them to every search box), `/customer/browse/business/{business_id}`, `/customer/browse/favorites`, `/customer/browse/orders`, `/customer/browse/orders/{order_id}`.
   - **Redirects:** a successful checkout goes to `/customer/checkout/placed/{order_id}`, which links to that order's 3.6 tracking page. A successful reorder should go to `/customer/cart`.
 
 ## Conventions (team28-web)

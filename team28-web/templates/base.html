@@ -629,6 +629,8 @@
       }
     })();
   </script>
+  {#- 3.6.a search suggestions under every customer search box (top bar, home, search page). -#}
+  {% if user and user.role == "Customer" %}{% include "customer_orders/_suggest.html" %}{% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

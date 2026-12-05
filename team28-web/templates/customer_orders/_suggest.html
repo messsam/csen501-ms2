@@ -1,0 +1,257 @@
+{#- 3.6.a Search suggestions while typing, like a search engine's.
+    base.html includes it on every customer page. It enhances every search bar that submits to
+    /customer/browse (input name="q": the top bar, the customer home, the search page), so those
+    templates need no changes. Including it twice does nothing (ldSuggestReady).
+
+    - Data: GET /customer/browse/suggest?q=... (routes/customer_orders.py), which calls
+      Search_Platform: businesses in the active address's zone, exact name first, then names that
+      start with the text, then names that contain it. Matching categories follow.
+    - Choosing a business opens its page, a category opens the category browse, and the last row
+      (or Enter with nothing highlighted) runs the normal search, so the form works as before.
+    - Keyboard: Up/Down move, Enter opens, Escape closes. ARIA combobox and listbox roles.
+    - The list is attached to <body> with fixed positioning, so a card with overflow-hidden (the
+      customer home's hero) can't clip it. -#}
+<script>
+(function () {
+  if (window.ldSuggestReady) return;
+  window.ldSuggestReady = true;
+
+  var ENDPOINT = "/customer/browse/suggest";
+  var MAX = 100;
+  var cache = {};
+  var count = 0;
+  var ICONS = {
+    store: "M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72M6.75 18h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z",
+    pill: "M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5",
+    tag: "M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z M6 6h.008v.008H6V6Z",
+    search: "m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z",
+    pin: "M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
+  };
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function icon(name, tone) {
+    var tile = el("span", "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + tone);
+    // The paths are the constants above, never user text.
+    tile.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="' + ICONS[name] + '"/></svg>';
+    return tile;
+  }
+
+  // The typed text inside a name, emphasised (textContent only, so names can't inject markup).
+  function highlight(text, query) {
+    var wrap = el("span", "block truncate text-sm text-slate-700");
+    var at = text.toLowerCase().indexOf(query.toLowerCase());
+    if (at < 0) { wrap.textContent = text; return wrap; }
+    wrap.appendChild(document.createTextNode(text.slice(0, at)));
+    wrap.appendChild(el("strong", "font-bold text-indigo-700", text.slice(at, at + query.length)));
+    wrap.appendChild(document.createTextNode(text.slice(at + query.length)));
+    return wrap;
+  }
+
+  function attach(input) {
+    if (input.dataset.suggestOn) return;
+    input.dataset.suggestOn = "1";
+    var id = "ld-suggest-" + (++count);
+    input.setAttribute("autocomplete", "off");     // the browser's own history list would cover ours
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-controls", id);
+
+    var box = el("div", "fixed z-50 hidden max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 text-left shadow-xl ring-1 ring-slate-900/5");
+    box.id = id;
+    box.setAttribute("role", "listbox");
+    box.setAttribute("aria-label", "Search suggestions");
+    document.body.appendChild(box);
+
+    var options = [];
+    var active = -1;
+    var timer = null;
+    var pending = null;
+    var shownFor = null;
+
+    function place() {
+      var r = input.getBoundingClientRect();
+      var vw = document.documentElement.clientWidth;
+      var width = Math.min(Math.max(r.width, 320), vw - 16);
+      var left = Math.min(Math.max(r.left, 8), vw - width - 8);
+      box.style.top = (r.bottom + 8) + "px";
+      box.style.left = left + "px";
+      box.style.width = width + "px";
+    }
+
+    function open() {
+      place();
+      box.classList.remove("hidden");
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    function close() {
+      box.classList.add("hidden");
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      active = -1;
+    }
+
+    function setActive(index) {
+      options.forEach(function (o, i) {
+        var on = i === index;
+        o.setAttribute("aria-selected", on ? "true" : "false");
+        o.classList.toggle("bg-indigo-50", on);
+      });
+      active = index;
+      if (index >= 0) {
+        input.setAttribute("aria-activedescendant", options[index].id);
+        options[index].scrollIntoView({ block: "nearest" });
+      } else {
+        input.removeAttribute("aria-activedescendant");
+      }
+    }
+
+    function heading(text) {
+      box.appendChild(el("p", "px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400", text));
+    }
+
+    function option(href, iconName, tone, title, subtitle) {
+      var a = el("a", "flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-slate-50");
+      a.href = href;
+      a.id = id + "-" + options.length;
+      a.setAttribute("role", "option");
+      a.setAttribute("aria-selected", "false");
+      a.tabIndex = -1;
+      var index = options.length;
+      a.addEventListener("mousemove", function () { if (active !== index) setActive(index); });
+      a.appendChild(icon(iconName, tone));
+      var text = el("span", "min-w-0 flex-1");
+      text.appendChild(title);
+      if (subtitle) text.appendChild(el("span", "block truncate text-xs text-slate-500", subtitle));
+      a.appendChild(text);
+      box.appendChild(a);
+      options.push(a);
+    }
+
+    function render(query, data) {
+      box.textContent = "";
+      options = [];
+      active = -1;
+      shownFor = query;
+
+      if (data.needs_address) {
+        option("/customer/addresses", "pin", "bg-amber-50 text-amber-600",
+               el("span", "block text-sm font-semibold text-slate-800", "Add a delivery address"),
+               "Search shows the businesses that deliver to your active address.");
+        return open();
+      }
+
+      if (data.businesses.length) {
+        heading(data.zone ? "Businesses in " + data.zone : "Businesses");
+        data.businesses.forEach(function (b) {
+          var sub = [b.type, b.is_open_now ? "Open now" : "Closed now"].filter(Boolean).join(" · ");
+          option("/customer/browse/business/" + b.business_id,
+                 b.type === "Pharmacy" ? "pill" : "store", "bg-indigo-50 text-indigo-600",
+                 highlight(b.name, query), sub);
+        });
+      }
+
+      if (data.categories.length) {
+        heading("Categories");
+        data.categories.forEach(function (c) {
+          option("/customer/browse?category=" + encodeURIComponent(c.name), "tag", "bg-slate-100 text-slate-600",
+                 highlight(c.name, query),
+                 c.business_count + (c.business_count === 1 ? " business sells it" : " businesses sell it"));
+        });
+      }
+
+      if (!data.businesses.length && !data.categories.length) {
+        box.appendChild(el("p", "px-3 pb-1 pt-3 text-sm text-slate-600",
+          "No business" + (data.zone ? " in " + data.zone : "") + " matches “" + query + "”."));
+        box.appendChild(el("p", "px-3 pb-2 text-xs text-slate-500", "Check the spelling, or browse by category instead."));
+        option("/customer/browse", "tag", "bg-slate-100 text-slate-600",
+               el("span", "block text-sm font-semibold text-slate-800", "Browse all categories"), null);
+        return open();
+      }
+
+      box.appendChild(el("div", "mx-2 my-1 border-t border-slate-100"));
+      var all = el("span", "block truncate text-sm text-slate-700");
+      all.appendChild(document.createTextNode("Search for "));
+      all.appendChild(el("strong", "font-semibold text-slate-900", "“" + query + "”"));
+      option("/customer/browse?q=" + encodeURIComponent(query), "search", "bg-slate-100 text-slate-500", all, null);
+      open();
+    }
+
+    function load() {
+      var query = input.value.trim();
+      if (!query || query.length > MAX) { shownFor = null; return close(); }
+      var key = query.toLowerCase();
+      if (cache[key]) return render(query, cache[key]);
+      if (pending) pending.abort();
+      pending = new AbortController();
+      fetch(ENDPOINT + "?q=" + encodeURIComponent(query), {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+        signal: pending.signal
+      })
+        .then(function (res) {
+          var type = res.headers.get("content-type") || "";
+          if (!res.ok || type.indexOf("application/json") < 0) throw new Error("no suggestions");
+          return res.json();
+        })
+        .then(function (data) {
+          cache[key] = data;
+          // Only show it if the box still holds the same text (a slow answer can arrive late).
+          if (input.value.trim().toLowerCase() === key && document.activeElement === input) render(query, data);
+        })
+        .catch(function () { /* no suggestions: the search bar works as usual */ });
+    }
+
+    input.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(load, 120);
+    });
+
+    input.addEventListener("focus", function () {
+      if (input.value.trim() && shownFor === input.value.trim()) open();
+      else if (input.value.trim()) load();
+    });
+
+    input.addEventListener("keydown", function (e) {
+      var isOpen = !box.classList.contains("hidden");
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (!isOpen) { load(); return; }
+        if (!options.length) return;
+        e.preventDefault();
+        var step = e.key === "ArrowDown" ? 1 : -1;
+        var next = active + step;
+        if (next >= options.length) next = -1;
+        if (next < -1) next = options.length - 1;
+        setActive(next);
+      } else if (e.key === "Enter" && isOpen && active >= 0) {
+        e.preventDefault();
+        window.location.href = options[active].href;
+      } else if (e.key === "Escape" && isOpen) {
+        e.preventDefault();
+        close();
+      } else if (e.key === "Tab") {
+        close();
+      }
+    });
+
+    // Keep the focus in the input while clicking an option, so blur doesn't close it first.
+    box.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    input.addEventListener("blur", function () { setTimeout(close, 0); });
+    if (input.form) input.form.addEventListener("submit", close);
+
+    // The top bar's field widens on focus, and the page can scroll: follow the field.
+    input.addEventListener("transitionend", function () { if (!box.classList.contains("hidden")) place(); });
+    window.addEventListener("resize", function () { if (!box.classList.contains("hidden")) place(); });
+    window.addEventListener("scroll", function () { if (!box.classList.contains("hidden")) place(); }, true);
+  }
+
+  document.querySelectorAll('form[action="/customer/browse"] input[name="q"]').forEach(attach);
+})();
+</script>
