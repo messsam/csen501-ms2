@@ -11,6 +11,104 @@
 {% set zone_names = zones|map(attribute="zone_name")|list %}
 {% set top = businesses|selectattr("avg_rating")|list %}
 
+<style>
+  /* Scoped Hybrid Hero: Calm City-Node network on the left + crisp full-bleed food on the right.
+     Follows _theme.html smoothness rules (transform & opacity only, no backdrop-filter over motion). */
+  .nd-hero {
+    background:
+      radial-gradient(54rem 36rem at 12% 18%, rgb(91 69 234 / 0.30), transparent 62%),
+      radial-gradient(40rem 28rem at 38% 92%, rgb(255 138 76 / 0.12), transparent 62%),
+      linear-gradient(120deg, #0d0921 0%, #16103a 52%, #110c2b 100%);
+  }
+
+  /* Keep the floating navbar crisp and readable over the dark hero before scrolling. */
+  .ld-landing-nav:not(.is-scrolled) .ld-landing-bar {
+    background-color: rgb(255 255 255 / 0.92);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.95), 0 16px 40px -16px rgb(8 5 26 / 0.65);
+  }
+
+  /* Subtle architectural grid limited to the left/center canvas. */
+  .nd-map-grid {
+    background-image:
+      linear-gradient(to right, rgb(173 177 255 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(173 177 255 / 0.05) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 60% 72% at 24% 52%, black 10%, transparent 74%);
+    -webkit-mask-image: radial-gradient(ellipse 60% 72% at 24% 52%, black 10%, transparent 74%);
+  }
+
+  /* Full-bleed food showcase anchored cleanly on the right half, melting into the dark left half. */
+  .nd-food-stage {
+    -webkit-mask-image: linear-gradient(94deg, transparent 0%, transparent 34%, rgb(0 0 0 / 0.48) 54%, black 76%);
+    mask-image: linear-gradient(94deg, transparent 0%, transparent 34%, rgb(0 0 0 / 0.48) 54%, black 76%);
+  }
+  @media (max-width: 1023px) {
+    .nd-food-stage {
+      -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.22) 0%, rgb(0 0 0 / 0.35) 55%, rgb(0 0 0 / 0.72) 100%);
+      mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.22) 0%, rgb(0 0 0 / 0.35) 55%, rgb(0 0 0 / 0.72) 100%);
+    }
+  }
+
+  /* Gentle 10s food crossfade locked 1:1 with .ld-words (pizza -> sushi -> koshary -> grills). */
+  @keyframes nd-food-cycle {
+    0% { opacity: 0; transform: scale(1.045); }
+    7% { opacity: 1; transform: scale(1.035); }
+    25% { opacity: 1; transform: scale(1.01); }
+    33% { opacity: 0; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1); }
+  }
+  .nd-food-slide {
+    opacity: 0;
+    will-change: opacity, transform;
+    animation: nd-food-cycle 10s var(--ld-ease-in-out) infinite both;
+  }
+  .nd-food-slide:nth-child(1) { animation-delay: -.55s; }
+  .nd-food-slide:nth-child(2) { animation-delay: 2s; }
+  .nd-food-slide:nth-child(3) { animation-delay: 4.5s; }
+  .nd-food-slide:nth-child(4) { animation-delay: 7s; }
+
+  /* Luminous headline shimmer tuned for the dark hero. */
+  .nd-hero-shine {
+    background-image: linear-gradient(110deg, #fcd97a 0%, #ff8a4c 30%, #ffffff 48%, #fcd97a 60%, #a5a0ff 82%, #fcd97a 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: ld-shine 7s var(--ld-ease-in-out) infinite;
+  }
+
+  /* Subtle cursor spotlight over the City-Node map. */
+  .nd-spotlight {
+    width: 30rem;
+    height: 30rem;
+    margin-left: -15rem;
+    margin-top: -15rem;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, rgb(138 133 252 / 0.20), rgb(255 138 76 / 0.06) 50%, transparent 72%);
+    will-change: transform;
+    opacity: 0;
+    transition: opacity .35s var(--ld-ease-out);
+  }
+  .nd-hero:hover .nd-spotlight { opacity: 1; }
+
+  @keyframes nd-node-pulse {
+    0% { transform: scale(1); opacity: 0.6; }
+    100% { transform: scale(2.8); opacity: 0; }
+  }
+  .nd-node-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: nd-node-pulse 3.4s cubic-bezier(0, 0, .2, 1) infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nd-food-slide { animation: none; opacity: 0; transform: none; }
+    .nd-food-slide:first-child { opacity: 1; }
+    .nd-node-ring { animation: none; opacity: 0; }
+    .nd-spotlight { display: none; }
+  }
+</style>
+
 <!-- Navigation: a glass pill floating over the page, with Sign up nested inside it. The white
      highlight slides to the section being read (script below). -->
 <header id="ldNav" class="ld-landing-nav fixed inset-x-0 top-3 z-40 px-3 sm:top-4 sm:px-6">
@@ -40,41 +138,116 @@
     </div>
   {% endif %}
 
-  <!-- Hero -->
-  <section class="relative isolate pb-16 pt-28 sm:pt-32 lg:pb-24 lg:pt-36">
-    <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-      <div class="ld-drift ld-blob absolute -left-24 top-10 h-[28rem] w-[28rem] text-indigo-300/40"></div>
-      <div class="ld-drift ld-blob absolute right-[-8rem] top-[-4rem] h-[30rem] w-[30rem] text-violet-300/30" style="animation-delay: -6s"></div>
-      <div class="ld-drift ld-blob absolute bottom-[-6rem] left-1/3 h-[24rem] w-[24rem] text-gold-300/40" style="animation-delay: -11s"></div>
-      <div class="ld-dots-ink absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"></div>
+  <!-- Hybrid Hero: Atmospheric City-Node Network + Clean Right-Half Food Showcase -->
+  <section id="ldHero" class="nd-hero relative isolate overflow-hidden pb-16 pt-28 text-white sm:pt-32 lg:pb-24 lg:pt-36">
+    <!-- Layer 1: Soft ambient glows + faint street grid -->
+    <div class="pointer-events-none absolute inset-0 -z-30 overflow-hidden" aria-hidden="true">
+      <div class="ld-drift ld-blob absolute -left-24 top-8 h-[26rem] w-[26rem] text-indigo-500/25"></div>
+      <div class="nd-map-grid absolute inset-0"></div>
     </div>
 
-    <div class="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:px-8">
+    <!-- Layer 2: Full-bleed food crossfade (right half, synced to rotating headline) -->
+    <div class="nd-food-stage pointer-events-none absolute inset-0 -z-20 overflow-hidden" aria-hidden="true">
+      <img src="/static/img/scenes/hero.jpg" alt="" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover object-center opacity-30">
+      <div class="absolute inset-0">
+        <img src="/static/img/food/pizza.jpg" alt="" fetchpriority="high" class="nd-food-slide absolute inset-0 h-full w-full object-cover object-center">
+        <img src="/static/img/food/sushi.jpg" alt="" class="nd-food-slide absolute inset-0 h-full w-full object-cover object-center">
+        <img src="/static/img/food/egyptian.jpg" alt="" class="nd-food-slide absolute inset-0 h-full w-full object-cover object-center">
+        <img src="/static/img/food/grill.jpg" alt="" class="nd-food-slide absolute inset-0 h-full w-full object-cover object-center">
+      </div>
+      <!-- Clean directional scrim: dark left for crisp text, vivid food on the right -->
+      <div class="absolute inset-0 bg-gradient-to-r from-[#0e0a24] via-[#120d2f]/78 to-[#0e0a24]/10 lg:via-[#120d2f]/45 lg:to-transparent"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-[#0e0a24]/85 via-transparent to-[#0e0a24]/55"></div>
+    </div>
+
+    <!-- Layer 3: Subtle City-Node Network (glowing routes & dots only—zero colliding labels) -->
+    <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+      <div id="ldSpotlight" class="nd-spotlight absolute left-0 top-0"></div>
+
+      <svg class="h-full w-full opacity-55" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none">
+        <defs>
+          <linearGradient id="ndRouteViolet" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#8a85fc" stop-opacity="0.08"/>
+            <stop offset="45%" stop-color="#a5a0ff" stop-opacity="0.65"/>
+            <stop offset="100%" stop-color="#fcd97a" stop-opacity="0.08"/>
+          </linearGradient>
+          <linearGradient id="ndRouteWarm" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fcd97a" stop-opacity="0.08"/>
+            <stop offset="50%" stop-color="#ff8a4c" stop-opacity="0.6"/>
+            <stop offset="100%" stop-color="#8a85fc" stop-opacity="0.05"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Faint map arterials along the outer perimeter -->
+        <g stroke="#adb1ff" stroke-opacity="0.10" stroke-width="1">
+          <path d="M-40 120 Q 260 60, 560 155 T 1180 110"/>
+          <path d="M-40 650 Q 300 580, 620 670 T 1160 590"/>
+          <path d="M72 -20 Q 110 280, 58 560 T 120 790"/>
+          <path d="M680 -20 Q 640 280, 710 560 T 670 790"/>
+        </g>
+
+        <!-- Two clean sweeping courier arcs framing the headline instead of crossing through it -->
+        <path id="ndArcTop" d="M 42 135 C 220 58, 430 68, 665 148 C 770 184, 830 225, 895 275" stroke="url(#ndRouteViolet)" stroke-width="1.75" class="ld-dash-run"/>
+        <path id="ndArcBottom" d="M 55 645 C 250 705, 480 685, 695 575 C 785 528, 845 450, 905 365" stroke="url(#ndRouteWarm)" stroke-width="1.75" class="ld-dash-run" style="animation-duration: 2.2s"/>
+
+        <!-- Moving live courier pulses -->
+        <circle r="4" fill="#fcd97a">
+          <animateMotion dur="9s" repeatCount="indefinite" rotate="auto">
+            <mpath href="#ndArcTop"/>
+          </animateMotion>
+        </circle>
+        <circle r="3.5" fill="#ff8a4c">
+          <animateMotion dur="10.5s" begin="-4s" repeatCount="indefinite" rotate="auto">
+            <mpath href="#ndArcBottom"/>
+          </animateMotion>
+        </circle>
+
+        <!-- Pure ambient node dots along the outer arcs (no text boxes) -->
+        {% for nx, ny, ncol, ndelay in [
+          (42, 135, "#8a85fc", "0s"),
+          (665, 148, "#fcd97a", "1.1s"),
+          (55, 645, "#ff8a4c", "1.9s"),
+          (695, 575, "#34d399", "2.6s"),
+        ] %}
+          <g>
+            <circle cx="{{ nx }}" cy="{{ ny }}" r="6" fill="none" stroke="{{ ncol }}" stroke-width="1.25" class="nd-node-ring" style="animation-delay: {{ ndelay }}"/>
+            <circle cx="{{ nx }}" cy="{{ ny }}" r="4" fill="{{ ncol }}"/>
+            <circle cx="{{ nx }}" cy="{{ ny }}" r="1.6" fill="#ffffff"/>
+          </g>
+        {% endfor %}
+      </svg>
+    </div>
+
+    <!-- Foreground Content Grid -->
+    <div class="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.12fr_0.88fr] lg:px-8">
       <div>
-        <p class="ld-flash inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 shadow-sm ring-1 ring-indigo-100">
-          <span class="relative flex h-2 w-2"><span class="ld-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span></span>
-          {% if zone_names %}Delivering now in {{ zone_names[:-1]|join(", ") }}{% if zone_names|length > 1 %} and {% endif %}{{ zone_names[-1] }}{% else %}Restaurants · Pharmacies · Riders{% endif %}
+        <p class="ld-flash inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-indigo-100 ring-1 ring-white/15">
+          <span class="relative flex h-2 w-2"><span class="ld-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span></span>
+          {% if zone_names %}Delivering now in {{ zone_names[:-1]|join(", ") }}{% if zone_names|length > 1 %} and {% endif %}{{ zone_names[-1] }}{% else %}Restaurants &middot; Pharmacies &middot; Riders{% endif %}
         </p>
-        <h1 class="mt-6 text-[2.6rem] font-extrabold leading-[1.1] tracking-tight text-slate-900 sm:text-6xl xl:text-7xl">
+
+        <h1 class="mt-6 text-[2.5rem] font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl xl:text-[4rem]">
           Craving
           <span class="sr-only">pizza, sushi, koshary or grills?</span>
-          <span class="ld-words text-indigo-600" aria-hidden="true"><span>pizza?</span><span>sushi?</span><span>koshary?</span><span>grills?</span></span><br>
-          It's at your door <span class="ld-shine">in minutes.</span>
+          <span class="ld-words text-indigo-300" aria-hidden="true"><span>pizza?</span><span>sushi?</span><span>koshary?</span><span>grills?</span></span><br>
+          It's at your door <span class="nd-hero-shine whitespace-nowrap">in minutes.</span>
         </h1>
-        <p class="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
+
+        <p class="mt-6 max-w-lg text-lg leading-relaxed text-indigo-100/80">
           Order from the restaurants and pharmacies in your zone, pay by cash, card or wallet, and follow your rider all the way to your door.
         </p>
+
         <div class="mt-8 flex flex-wrap items-center gap-3">
           <a href="/signup/customer" class="group inline-flex items-center gap-2 rounded-full bg-tangerine-400 px-7 py-3.5 text-base font-bold text-indigo-950">
             Start ordering {{ ic.icon("arrow", "h-5 w-5 transition group-hover:translate-x-1", "2") }}
           </a>
-          <a href="/login" class="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 text-base font-semibold text-slate-800 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md">
+          <a href="/login" class="inline-flex items-center gap-2 rounded-full bg-white/10 px-6 py-3.5 text-base font-semibold text-white ring-1 ring-inset ring-white/20 transition hover:-translate-y-0.5 hover:bg-white/15">
             I have an account
           </a>
         </div>
 
         {% if stats %}
-          <dl class="mt-12 grid max-w-xl grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
+          <dl class="mt-12 grid max-w-xl grid-cols-2 gap-x-6 gap-y-6 border-t border-white/10 pt-8 sm:grid-cols-4">
             {% for value, decimals, suffix, label in [
               (stats.businesses, 0, "", "places to order from"),
               (stats.zones, 0, "", "zones covered"),
@@ -83,54 +256,48 @@
             ] %}
               <div data-reveal style="--d: {{ loop.index0 * 0.08 }}s">
                 <dt class="sr-only">{{ label }}</dt>
-                <dd class="text-3xl font-extrabold tracking-tight text-slate-900"><span data-count="{{ value }}" data-decimals="{{ decimals }}">{{ value }}</span><span class="text-lg font-bold text-indigo-600">{{ suffix }}</span></dd>
-                <dd class="mt-1 text-xs font-medium text-slate-500">{{ label|capitalize }}</dd>
+                <dd class="text-3xl font-extrabold tracking-tight text-white"><span data-count="{{ value }}" data-decimals="{{ decimals }}">{{ value }}</span><span class="text-lg font-bold text-gold-300">{{ suffix }}</span></dd>
+                <dd class="mt-1 text-xs font-medium text-indigo-200/75">{{ label|capitalize }}</dd>
               </div>
             {% endfor %}
           </dl>
         {% endif %}
       </div>
 
-      <!-- Hero visual: photo, live-tracking card, route map, top-rated chip -->
-      <div id="ldHeroArt" class="relative mx-auto w-full max-w-[34rem] lg:max-w-none" aria-hidden="true">
-        <div class="relative aspect-[5/5.4] sm:aspect-[5/4.6]">
-          <div class="absolute inset-[6%_4%_8%_10%] rotate-2 overflow-hidden rounded-[2.75rem] shadow-2xl shadow-indigo-900/25 ring-8 ring-white" data-depth="6">
-            <img src="/static/img/scenes/hero.jpg" alt="" fetchpriority="high" class="h-full w-full scale-105 object-cover">
-            <div class="absolute inset-0 bg-gradient-to-tr from-indigo-950/30 via-transparent to-gold-300/10"></div>
-          </div>
-
-          <div class="ld-float absolute left-0 top-[4%] w-56 rounded-2xl bg-white p-3.5 shadow-xl ring-1 ring-slate-900/5 sm:w-64" data-depth="14">
+      <!-- Right stage: minimal dark-themed status cards framing the open food photography -->
+      <div id="ldHeroArt" class="relative mx-auto w-full max-w-[30rem] lg:max-w-none" aria-hidden="true">
+        <div class="relative aspect-[5/4.2] sm:aspect-[5/4]">
+          <!-- Live Rider Progress Card (top-right corner, dark theme) -->
+          <div class="ld-float absolute right-0 top-[2%] w-60 rounded-2xl bg-[#161136]/92 p-3.5 text-white shadow-2xl shadow-black/50 ring-1 ring-white/15 sm:w-64" data-depth="12">
             <div class="flex items-center gap-3">
-              <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">{{ ic.icon("truck", "h-5 w-5", "1.8") }}</span>
+              <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500 text-white">{{ ic.icon("truck", "h-5 w-5", "1.8") }}</span>
               <div class="min-w-0">
-                <p class="text-sm font-bold text-slate-900">Rider on the way</p>
-                <p class="text-xs text-slate-500">Picked up · arriving soon</p>
+                <p class="text-sm font-bold text-white">Rider on the way</p>
+                <p class="text-xs text-indigo-200/80">Picked up &middot; arriving soon</p>
               </div>
             </div>
-            <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-indigo-100"><div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" style="animation: ld-progress 6s var(--ld-ease-in-out) infinite"></div></div>
+            <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15"><div class="h-full rounded-full bg-gradient-to-r from-indigo-400 via-violet-400 to-gold-300" style="animation: ld-progress 6s var(--ld-ease-in-out) infinite"></div></div>
           </div>
 
-          <div class="ld-float-slow absolute bottom-0 left-[-2%] w-[58%] rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-slate-900/5" data-depth="20">
-            {{ art.route_map("w-full rounded-2xl", "7s", "hero") }}
-          </div>
-
+          <!-- Top-Rated Live Business Chip (bottom-left of food area) -->
           {% if top %}
             {% set t = top[0] %}
-            <div class="ld-float-x absolute right-[-2%] top-[38%] flex w-52 items-center gap-3 rounded-2xl bg-white p-2.5 shadow-xl ring-1 ring-slate-900/5" data-depth="10">
-              <img src="{{ business_photo(t.business_id, t.business_name, t.business_type) }}" alt="" class="h-12 w-12 rounded-xl object-cover">
+            <div class="ld-float-x absolute bottom-[10%] left-0 flex w-56 items-center gap-3 rounded-2xl bg-[#161136]/92 p-2.5 text-white shadow-2xl shadow-black/50 ring-1 ring-white/15" data-depth="10">
+              <img src="{{ business_photo(t.business_id, t.business_name, t.business_type) }}" alt="" class="h-12 w-12 rounded-xl object-cover ring-1 ring-white/15">
               <div class="min-w-0">
-                <p class="truncate text-sm font-bold text-slate-900">{{ t.business_name }}</p>
-                <p class="flex items-center gap-1 text-xs font-semibold text-slate-600">
-                  <svg viewBox="0 0 20 20" class="h-3.5 w-3.5 text-gold-500" fill="currentColor"><path d="M10 1.5l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L1.3 7.7l6.1-.6z"/></svg>
-                  {{ "%.1f"|format(t.avg_rating) }} · {{ t.expected_delivery_time }} min
+                <p class="truncate text-sm font-bold text-white">{{ t.business_name }}</p>
+                <p class="flex items-center gap-1 text-xs font-semibold text-indigo-200/85">
+                  <svg viewBox="0 0 20 20" class="h-3.5 w-3.5 text-gold-400" fill="currentColor"><path d="M10 1.5l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L1.3 7.7l6.1-.6z"/></svg>
+                  {{ "%.1f"|format(t.avg_rating) }} &middot; {{ t.expected_delivery_time }} min
                 </p>
               </div>
             </div>
           {% endif %}
 
-          <div class="ld-float absolute bottom-[10%] right-[2%] rounded-2xl bg-gradient-to-br from-gold-300 to-gold-500 px-4 py-3 text-indigo-950 shadow-xl" style="animation-delay: -1.5s" data-depth="16">
-            <p class="text-[11px] font-bold uppercase tracking-wider opacity-70">Pay your way</p>
-            <p class="text-sm font-extrabold">Cash · Card · Wallet</p>
+          <!-- Pay Your Way Badge (bottom-right corner) -->
+          <div class="ld-float absolute bottom-[2%] right-0 rounded-2xl bg-gradient-to-br from-gold-300 to-gold-500 px-4 py-3 text-indigo-950 shadow-2xl shadow-black/40" style="animation-delay: -1.5s" data-depth="14">
+            <p class="text-[11px] font-bold uppercase tracking-wider opacity-75">Pay your way</p>
+            <p class="text-sm font-extrabold">Cash &middot; Card &middot; Wallet</p>
           </div>
         </div>
       </div>
@@ -139,7 +306,7 @@
 
   <!-- Categories, scrolling past -->
   {% set cats = categories if categories else [{"category": "Pizza"}, {"category": "Sushi"}, {"category": "Grill"}, {"category": "Desserts"}, {"category": "Soups"}, {"category": "Vitamins"}] %}
-  <section class="ld-marquee-wrap relative border-y border-slate-200/70 bg-white/70 py-5" aria-label="What you can order">
+  <section class="ld-marquee-wrap relative border-y border-slate-200/70 bg-white/90 py-5" aria-label="What you can order">
     <div class="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-slate-50 to-transparent"></div>
     <div class="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-slate-50 to-transparent"></div>
     <div class="flex overflow-hidden">
@@ -325,7 +492,7 @@
   </div>
   <div class="border-t border-slate-100">
     <div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-slate-400 sm:flex-row sm:justify-between sm:px-6 lg:px-8">
-      <span>CSEN501 Databases I · Team 28</span>
+      <span>CSEN501 Databases I &middot; Team 28</span>
       <span>Photos from Unsplash</span>
     </div>
   </div>
@@ -364,7 +531,6 @@
     pairs.forEach(function (pair) { pair[0].addEventListener("click", function () { highlight(pair[0]); }); });
     if ("IntersectionObserver" in window && pairs.length) {
       const showing = new Map();
-      // A section counts as "being read" while it crosses a thin band just above the middle of the screen.
       const so = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) { showing.set(entry.target, entry.isIntersecting); });
         const hit = pairs.filter(function (pair) { return showing.get(pair[1]); }).pop();
@@ -374,11 +540,13 @@
     }
     window.addEventListener("resize", function () { if (current) highlight(current); });
 
-    // The hero's floating cards follow the pointer a little (depth from data-depth).
+    // Hero floating cards parallax + City-Node cursor spotlight.
+    const hero = document.getElementById("ldHero");
     const art = document.getElementById("ldHeroArt");
+    const spot = document.getElementById("ldSpotlight");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (art && !reduce && window.matchMedia("(pointer: fine)").matches) {
-      const layers = art.querySelectorAll("[data-depth]");
+    if (!reduce && window.matchMedia("(pointer: fine)").matches) {
+      const layers = art ? art.querySelectorAll("[data-depth]") : [];
       let frame = null;
       window.addEventListener("pointermove", function (e) {
         if (frame) return;
@@ -389,13 +557,18 @@
             const d = parseFloat(layer.dataset.depth);
             layer.style.translate = (-x * d).toFixed(1) + "px " + (-y * d).toFixed(1) + "px";
           });
+          if (hero && spot) {
+            const r = hero.getBoundingClientRect();
+            if (e.clientY >= r.top && e.clientY <= r.bottom) {
+              spot.style.transform = "translate3d(" + (e.clientX - r.left).toFixed(1) + "px," + (e.clientY - r.top).toFixed(1) + "px,0)";
+            }
+          }
         });
-      });
+      }, { passive: true });
     }
 
     // The signed-out message fades away on its own.
     const toast = document.getElementById("ldToast");
-    // Successes fade after 5 seconds; an error stays until it is dismissed, so it can be read.
     if (toast && toast.dataset.autohide === "true") setTimeout(function () { toast.style.transition = "opacity .5s"; toast.style.opacity = "0"; setTimeout(function () { toast.remove(); }, 600); }, 5000);
   })();
 </script>
